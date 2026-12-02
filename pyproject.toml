@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hackluyt"
+version = "0.1.0"
+description = "A compact catalogue of Age of Sail voyages"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+voyages = "hackluyt.cli:main"
+voyage-sources = "hackluyt.sources:main"
+
+[tool.setuptools]
+packages = ["hackluyt"]
