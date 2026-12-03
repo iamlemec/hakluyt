@@ -1,6 +1,6 @@
 # Voyages table
 
-The SQLite table `voyages` stores one vessel's voyage or documented passage per row, with a fleet exception below. [DATA.md](/home/doug/mlai/hackluyt/docs/DATA.md) defines collection scope. Most columns are text; names and other modest duplication are intentional.
+The SQLite table `voyages` stores one vessel's voyage or documented passage per row, with a fleet exception below. [DATA.md](DATA.md) defines collection scope. Most columns are text; names and other modest duplication are intentional.
 
 | Name | Type | Description |
 | --- | --- | --- |

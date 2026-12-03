@@ -5,9 +5,9 @@ It combines curated significant expeditions with systematic collections defined
 by company, route, port series, or source/date range. Completeness claims apply
 to those selections, not to every voyage that sailed.
 
-Record structure and conventions are in [SCHEMA.md](/home/doug/mlai/hackluyt/docs/SCHEMA.md).
-Use [ingest.md](/home/doug/mlai/hackluyt/prompts/ingest.md) to launch collection work;
-[LOGS.md](/home/doug/mlai/hackluyt/docs/LOGS.md) records completed coverage.
+Record structure and conventions are in [SCHEMA.md](SCHEMA.md).
+Use [ingest.md](../prompts/ingest.md) to launch collection work;
+[LOGS.md](LOGS.md) records completed coverage.
 
 ## Scope
 

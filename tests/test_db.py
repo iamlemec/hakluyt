@@ -4,7 +4,7 @@ import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 
-from hackluyt import TEXT_FIELDS, VoyageDB
+from hakluyt import TEXT_FIELDS, VoyageDB
 
 
 class VoyageDBTests(unittest.TestCase):

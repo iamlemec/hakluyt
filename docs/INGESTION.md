@@ -1,17 +1,17 @@
 # Ingestion tools
 
-Launch a run with [prompts/ingest.md](/home/doug/mlai/hackluyt/prompts/ingest.md),
+Launch a run with [prompts/ingest.md](../prompts/ingest.md),
 supplying the source, coverage, clean/resume choice, and source-specific rules.
 That prompt defines extraction, review, reconciliation, and logging. This page
-covers the CLI; [SOURCES.md](/home/doug/mlai/hackluyt/docs/SOURCES.md) covers text
-preparation and [SCHEMA.md](/home/doug/mlai/hackluyt/docs/SCHEMA.md) defines records.
+covers the CLI; [SOURCES.md](SOURCES.md) covers text
+preparation and [SCHEMA.md](SCHEMA.md) defines records.
 
 Run from the repository root. Python uses only the standard library. Installed
 aliases are `voyage-ingest` and `voyage-agents`; `python -m` needs no installation.
 
 ## Account inventory
 
-Use `python -m hackluyt.ingest --accounts INVENTORY COMMAND`, replacing placeholders
+Use `python -m hakluyt.ingest --accounts INVENTORY COMMAND`, replacing placeholders
 with the selected source's paths. **Defaults refer to Hakluyt**; pass `--source`
 where supported and an explicit inventory when working on another collection.
 
@@ -43,7 +43,7 @@ Set `OPENAI_API_KEY` in the coordinating process's environment. Optional
 out of prompts, files, and Git. API usage is billed separately from a ChatGPT
 subscription. [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart).
 
-`python -m hackluyt.agents doctor` checks credential presence only. Real calls
+`python -m hakluyt.agents doctor` checks credential presence only. Real calls
 need authentication, model access, and HTTPS to `api.openai.com:443`; use the
 host's normal network approval mechanism when necessary. Workers receive text
 and have no tools or direct database access.
@@ -55,25 +55,26 @@ model explicitly; the runner uses GPT-5.6+ cache/reasoning settings and Standard
 service.
 
 ```sh
-python -m hackluyt.agents init data/agent-sessions/example/group-extract.json \
-  --model gpt-6.2-sol --cache-key hackluyt:extract:v1 \
+python -m hakluyt.agents init data/agent-sessions/example/group-extract.json \
+  --model gpt-6.2-sol --cache-key hakluyt:extract:v1 \
   --instructions prompts/extract.md --instructions docs/SCHEMA.md
 
-python -m hackluyt.agents turn data/agent-sessions/example/group-extract.json \
+python -m hakluyt.agents turn data/agent-sessions/example/group-extract.json \
   --prompt sources/example/candidates/group-packet.md --dry-run
 
 # Omit --dry-run to make one paid call.
-python -m hackluyt.agents reply data/agent-sessions/example/group-extract.json \
+python -m hakluyt.agents reply data/agent-sessions/example/group-extract.json \
   -o sources/example/candidates/group-v1.json
-python -m hackluyt.agents status data/agent-sessions/example/group-extract.json
+python -m hakluyt.agents status data/agent-sessions/example/group-extract.json
 ```
 
 Only `turn` without `--dry-run` calls the API. Continue the same session with a
 new prompt file containing only the follow-up. For reviewers, initialize with
-`prompts/review.md`, `docs/SCHEMA.md`, and key `hackluyt:review:v1`.
+`prompts/review.md`, `docs/SCHEMA.md`, and key `hakluyt:review:v1`.
 
 `init` fixes the model, instruction text, key, and settings; it refuses an existing
-session. Later edits to instruction files do not change that session. The JSON
+session. Keep those saved values when resuming, including sessions created before
+the project spelling correction. Later edits to instruction files do not change that session. The JSON
 file saves prompts, complete responses, and timings. With `store:false`, the
 runner replays this local history, including encrypted reasoning. Sessions under
 `data/agent-sessions/` are Git-ignored; preserve them for resumption.
@@ -81,7 +82,7 @@ runner replays this local history, including encrypted reasoning. Sessions under
 `turn` prints usage rather than candidate rows. `reply` exports completed text
 without overwriting an existing file. Incomplete/refused responses remain saved
 but return failure and cannot be exported as completed drafts. Import reviewed
-rows through the [database CLI/API](/home/doug/mlai/hackluyt/README.md#cli).
+rows through the [database CLI/API](../README.md#cli).
 
 ## Cache behavior and context limits
 

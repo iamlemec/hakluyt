@@ -1,8 +1,8 @@
 # Source text tools
 
-Run `python -m hackluyt.sources` from the repository, or use the installed
+Run `python -m hakluyt.sources` from the repository, or use the installed
 `voyage-sources` alias. These commands prepare and inspect files. For the API
-worker workflow, see [INGESTION.md](/home/doug/mlai/hackluyt/docs/INGESTION.md).
+worker workflow, see [INGESTION.md](INGESTION.md).
 
 ## Dependencies
 
@@ -16,7 +16,7 @@ Python uses the standard library. External tools are needed for conversion:
 | `search`, `read`, `packet` | None |
 | `agent` | Installed, authenticated Codex CLI |
 
-`python -m hackluyt.sources doctor` reports executable paths and installed OCR
+`python -m hakluyt.sources doctor` reports executable paths and installed OCR
 languages; it does not verify Codex authentication. Package examples:
 
 ```sh
@@ -32,10 +32,10 @@ Prefer a transcription or embedded PDF text before OCR. Example input paths belo
 are placeholders.
 
 ```sh
-python -m hackluyt.sources pdf /path/to/book.pdf -o /tmp/book.txt
-python -m hackluyt.sources pdf /path/to/book.pdf --pages 12-24 --layout -o /tmp/tables.txt
-python -m hackluyt.sources ocr /path/to/scan.pdf --pages 12-24 --language eng -o /tmp/scan.txt
-python -m hackluyt.sources ocr /path/to/page.png --language por -o /tmp/page.txt
+python -m hakluyt.sources pdf /path/to/book.pdf -o /tmp/book.txt
+python -m hakluyt.sources pdf /path/to/book.pdf --pages 12-24 --layout -o /tmp/tables.txt
+python -m hakluyt.sources ocr /path/to/scan.pdf --pages 12-24 --language eng -o /tmp/scan.txt
+python -m hakluyt.sources ocr /path/to/page.png --language por -o /tmp/page.txt
 ```
 
 `--pages` selects inclusive physical PDF pages starting at 1; omit it for the
@@ -52,9 +52,9 @@ scan. OCR does not reliably recognize handwriting or create a searchable PDF.
 ## Search and read
 
 ```sh
-python -m hackluyt.sources search /tmp/book.txt "Bantam" --context 3 --limit 10
-python -m hackluyt.sources search /tmp/book.txt 'Bantam|Banten' --regex --pages 12-24
-python -m hackluyt.sources read /tmp/book.txt --lines 100-180
+python -m hakluyt.sources search /tmp/book.txt "Bantam" --context 3 --limit 10
+python -m hakluyt.sources search /tmp/book.txt 'Bantam|Banten' --regex --pages 12-24
+python -m hakluyt.sources read /tmp/book.txt --lines 100-180
 ```
 
 Search is literal and case-insensitive by default. `--regex` and `--case-sensitive`
@@ -72,7 +72,7 @@ changes line locators. Use verified printed pages/folios in citations when avail
 Select a complete account or related passage, keeping its citation:
 
 ```sh
-python -m hackluyt.sources packet /tmp/book.txt --pages 12-24 \
+python -m hakluyt.sources packet /tmp/book.txt --pages 12-24 \
   --reference 'Author, Title, editor, edition, volume (year), scan URL' \
   -o /tmp/account-task.md
 ```
@@ -84,13 +84,13 @@ extraction instructions requesting a candidate JSON array. Its default ceiling i
 For an independent one-shot Codex run:
 
 ```sh
-python -m hackluyt.sources agent /tmp/account-task.md -o /tmp/candidates.json --dry-run
+python -m hakluyt.sources agent /tmp/account-task.md -o /tmp/candidates.json --dry-run
 ```
 
 Omitting `--dry-run` incurs the configured Codex account's usage. This runs
 `codex exec` with a read-only sandbox and ephemeral session, saving its final
 response verbatim. It has no continuation or import step. Use the API runner in
-[INGESTION.md](/home/doug/mlai/hackluyt/docs/INGESTION.md) for persistent workers.
+[INGESTION.md](INGESTION.md) for persistent workers.
 
 ## Output conventions
 

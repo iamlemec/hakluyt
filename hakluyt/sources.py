@@ -1,6 +1,6 @@
 """Small source-text tools: Poppler, Tesseract, excerpts, and agent prompts.
 
-Run with ``python -m hackluyt.sources``. Source files stay outside SQLite.
+Run with ``python -m hakluyt.sources``. Source files stay outside SQLite.
 """
 
 import argparse
@@ -107,7 +107,7 @@ def ocr(source: Path, pages=None, *, language="eng", dpi=300, psm=3) -> list[tup
         return list(enumerate(_split_pages(recognize(source)), 1))
     first, last = _pdf_range(source, pages)
     extracted = []
-    with tempfile.TemporaryDirectory(prefix="hackluyt-ocr-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="hakluyt-ocr-") as temporary:
         prefix = Path(temporary) / "page"
         for number in range(first, last + 1):
             print(f"OCR page {number} of {last}", file=sys.stderr)
@@ -248,7 +248,7 @@ def run_agent(source: Path, output: Path, *, dry_run=False) -> dict:
                 "stdin": str(source), "working_directory": str(Path.cwd()),
                 "characters": len(prompt)}
     command[0] = _tool("codex")
-    with tempfile.TemporaryDirectory(prefix="hackluyt-agent-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="hakluyt-agent-") as temporary:
         reply = Path(temporary) / "reply.txt"
         result = subprocess.run([*command, "--output-last-message", str(reply), "-"],
                                 input=prompt, text=True, encoding="utf-8", stdout=sys.stderr)

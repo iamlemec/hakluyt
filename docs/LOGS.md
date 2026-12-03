@@ -33,9 +33,9 @@ reconciliation. The final check found all 133 IDs linked, no included document
 without IDs, no missing required fields, and no uncovered substantive body lines.
 Detailed section-to-record mappings and decisions remain in:
 
-- [Account inventory](/home/doug/mlai/hackluyt/sources/hakluyt/accounts.json).
-- [Packets, revisions, reviews, and import IDs](/home/doug/mlai/hackluyt/sources/hakluyt/candidates/full-run/).
-- [API sessions and raw usage](/home/doug/mlai/hackluyt/data/agent-sessions/full-run/) (local, Git-ignored).
+- [Account inventory](../sources/hakluyt/accounts.json).
+- [Packets, revisions, reviews, and import IDs](../sources/hakluyt/candidates/full-run/).
+- [API sessions and raw usage](../data/agent-sessions/full-run/) (local, Git-ignored).
 
 ### Reconciliation decisions
 
@@ -71,7 +71,7 @@ Additional sparse mentions remain recorded in the relevant coordinator reviews a
 ### Actual API usage and cost
 
 Configuration: **gpt-6.2-sol**, Standard/default service, medium reasoning,
-30-minute cache lifetime; keys `hackluyt:extract:v1` and `hackluyt:review:v1`.
+30-minute cache lifetime.
 At most two extractors and one reviewer ran concurrently.
 
 | Work | Sessions | Completed calls | Input tokens | Cached input | Reported cache writes | Output tokens | Est. cost (USD) |

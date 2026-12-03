@@ -42,8 +42,8 @@ names. For a clean run, use fresh draft/session paths and extract afresh; preser
 prior runs. On resumption, inspect existing progress and linked database IDs.
 A clean run does not reset the catalogue or bypass duplicate reconciliation.
 
-Run `python -m hackluyt.agents doctor`. For a local text source, run
-`python -m hackluyt.ingest doctor --source TEXT_PATH --db DATABASE_PATH`, using
+Run `python -m hakluyt.agents doctor`. For a local text source, run
+`python -m hakluyt.ingest doctor --source TEXT_PATH --db DATABASE_PATH`, using
 resolved paths. These probes do not establish API authentication or connectivity.
 The coordinator needs Python, workspace read/write, and HTTPS to
 `api.openai.com:443`. Credentials belong in the process environment. Workers
@@ -92,8 +92,8 @@ floor; failed or diverted attempts can qualify. Plans alone do not prove departu
 
 ## Use bounded, persistent workers
 
-Create extraction sessions with `hackluyt.agents init`, the chosen model,
-`--cache-key hackluyt:extract:v1`, and both `--instructions prompts/extract.md` and
+Create extraction sessions with `hakluyt.agents init`, the chosen model,
+`--cache-key hakluyt:extract:v1`, and both `--instructions prompts/extract.md` and
 `--instructions docs/SCHEMA.md`. These keys identify project workflows, not a
 particular source. Supply any additional source rules consistently. Initialize
 each session once; its model, instructions, key, and settings are saved.
@@ -111,8 +111,9 @@ and the coordinating conversation's output compact.
 
 Continue questions and corrections with `turn` on the **same session file**.
 Append new questions/evidence without resending the original packet or rewriting
-history. Keep `hackluyt:extract:v1` and `hackluyt:review:v1` stable for the respective
-workflows. A key is not conversation storage or a guarantee of a cache hit.
+history. Use `hakluyt:extract:v1` and `hakluyt:review:v1` for new sessions and keep
+each saved session's original key when resuming it. A key is not conversation
+storage or a guarantee of a cache hit.
 Fresh sessions for a clean run do not require new per-call cache keys.
 
 Inspect actual cached input, cache writes, input/output totals, and timings during
@@ -130,7 +131,7 @@ shared progress and SQLite.
 ## Review, reconcile, and enter records
 
 Create independent review sessions using `prompts/review.md`, `docs/SCHEMA.md`,
-and key `hackluyt:review:v1`. Supply candidate JSON, the corresponding evidence,
+and key `hakluyt:review:v1`. Supply candidate JSON, the corresponding evidence,
 source-specific rules, and relevant existing rows. Ask for the review-object
 format even when a quoted extraction packet asks for an array. Review every
 batch, including empty results. Return concrete findings to the original

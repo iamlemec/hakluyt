@@ -197,7 +197,7 @@ def preflight(source: Path, database: Path) -> dict:
     for filename in ("AGENTS.md", "docs/SCHEMA.md"):
         if not Path(filename).is_file():
             issues.append(f"missing {filename}; run from the repository root")
-    db_status = "not initialized; run python -m hackluyt init when ingestion starts"
+    db_status = "not initialized; run python -m hakluyt init when ingestion starts"
     if database.exists():
         connection = None
         try:
@@ -217,8 +217,8 @@ def preflight(source: Path, database: Path) -> dict:
             "scope": "Local files only; this does not check API credentials, authentication, or network access.",
             "runtime_requirements": ["Coordinator can run Python and write working files and the catalogue",
                                      "API workers need OPENAI_API_KEY and HTTPS access to api.openai.com",
-                                     "Run python -m hackluyt.agents doctor to check credential presence"],
-            "cache": "hackluyt.agents persists explicit prompt_cache_key values and reports returned usage."}
+                                     "Run python -m hakluyt.agents doctor to check credential presence"],
+            "cache": "hakluyt.agents persists explicit prompt_cache_key values and reports returned usage."}
 
 
 def _parser() -> argparse.ArgumentParser:

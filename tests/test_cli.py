@@ -17,7 +17,7 @@ class CLITests(unittest.TestCase):
 
     def run_cli(self, *arguments, input=None):
         return subprocess.run(
-            [sys.executable, "-m", "hackluyt", "--db", str(self.path), *arguments],
+            [sys.executable, "-m", "hakluyt", "--db", str(self.path), *arguments],
             input=input, capture_output=True, text=True, encoding="utf-8", cwd=ROOT,
         )
 
