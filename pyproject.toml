@@ -13,6 +13,8 @@ dependencies = []
 [project.scripts]
 voyages = "hackluyt.cli:main"
 voyage-sources = "hackluyt.sources:main"
+voyage-ingest = "hackluyt.ingest:main"
+voyage-agents = "hackluyt.agents:main"
 
 [tool.setuptools]
 packages = ["hackluyt"]

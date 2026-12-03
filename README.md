@@ -2,6 +2,8 @@
 
 A compact catalogue of Age of Sail voyages. The Python API and CLI use SQLite and the Python standard library, with no runtime dependencies. Python 3.10 or newer is required.
 
+Initial collection work focuses on early long-distance voyages between continents, undertaken to explore routes or reach distant trading destinations. The first source is [Hakluyt's *Principal Navigations*, Volume XI: Africa](/home/doug/mlai/hackluyt/sources/hakluyt/README.md), with a [collection ingestion plan](/home/doug/mlai/hackluyt/docs/INGESTION.md). Whaling and sealing are deferred; the broader catalogue window remains 1450–1850.
+
 The data plan is in [DATA.md](/home/doug/mlai/hackluyt/docs/DATA.md), and the 30-column table is documented in [SCHEMA.md](/home/doug/mlai/hackluyt/docs/SCHEMA.md).
 
 ## CLI
@@ -92,7 +94,30 @@ python -m hackluyt.sources read /tmp/book.txt --pages 15-17
 
 See [SOURCES.md](/home/doug/mlai/hackluyt/docs/SOURCES.md) for dependencies, OCR, agent prompts, and the acquisition workflow. Extracted text stays in ordinary files; these commands do not import records into SQLite.
 
+## Conversational ingestion
+
+`python -m hackluyt.ingest` manages a readable account list, bounded source packets,
+and candidate checks. `python -m hackluyt.agents` runs persistent API conversations
+with fixed `prompt_cache_key` values, local history, and token/cache usage reports.
+Only `agents turn` without `--dry-run` makes a paid call. It needs an
+`OPENAI_API_KEY` in the process environment and HTTPS access to the OpenAI API.
+Workers receive text and return drafts; the coordinating conversation handles
+review, duplicate reconciliation, and writes through the existing database CLI.
+
+See [setup and commands](/home/doug/mlai/hackluyt/docs/INGESTION.md). To ingest a
+source in a new conversation, ask it to read and execute
+[prompts/ingest.md](/home/doug/mlai/hackluyt/prompts/ingest.md), specifying the
+source, coverage, and any source-specific instructions. Say whether to resume
+prior work or start a clean run. The prompt calibrates on a few groups before
+expanding to the selected collection.
+
+Completed source summaries, token usage, and estimated API costs are recorded in
+[docs/LOGS.md](/home/doug/mlai/hackluyt/docs/LOGS.md).
+
 ## Checks
+
+Existing tests are available when a change warrants them; they are not a routine
+gate. Follow `AGENTS.md` and prefer a focused CLI check for ordinary edits.
 
 ```sh
 python -m unittest discover -s tests -v

@@ -6,3 +6,5 @@ build/
 dist/
 data/*.sqlite
 data/*.sqlite-*
+data/agent-sessions/
+sources/
