@@ -1,182 +1,124 @@
-# Running conversational ingestion
+# Ingestion tools
 
-The native conversation coordinates file access, assignments, review, and SQLite
-writes. Small API conversations receive only the evidence they need. This keeps
-workers independent of the coordinator's growing chat and gives us explicit
-`prompt_cache_key` values and returned usage. Everything below uses Python's
-standard library. No queue, service, or additional database is required.
+Launch a run with [prompts/ingest.md](/home/doug/mlai/hackluyt/prompts/ingest.md),
+supplying the source, coverage, clean/resume choice, and source-specific rules.
+That prompt defines extraction, review, reconciliation, and logging. This page
+covers the CLI; [SOURCES.md](/home/doug/mlai/hackluyt/docs/SOURCES.md) covers text
+preparation and [SCHEMA.md](/home/doug/mlai/hackluyt/docs/SCHEMA.md) defines records.
 
-The reusable handoff is [ingest.md](/home/doug/mlai/hackluyt/prompts/ingest.md).
-Supply the source, selected coverage, run mode, and any source-specific rules in
-the launch message. The examples below use Hakluyt; use explicit paths and
-citations for other sources rather than relying on the helper's defaults.
-Run commands from the repository root. Installed aliases are `voyage-ingest` and
-`voyage-agents`; `python -m` works without installation.
+Run from the repository root. Python uses only the standard library. Installed
+aliases are `voyage-ingest` and `voyage-agents`; `python -m` needs no installation.
 
-## Local source preparation
+## Account inventory
 
-```sh
-python -m hackluyt.ingest doctor
-python -m hackluyt.ingest init
-python -m hackluyt.ingest list --section XXVIII --section XXIX --section XXX
-python -m hackluyt.ingest headings --from-line 2000 --limit 10
-python -m hackluyt.ingest status
-```
+Use `python -m hackluyt.ingest --accounts INVENTORY COMMAND`, replacing placeholders
+with the selected source's paths. **Defaults refer to Hakluyt**; pass `--source`
+where supported and an explicit inventory when working on another collection.
 
-`init` seeds `sources/hakluyt/accounts.json` from the 76 contents entries and
-preserves an existing inventory. It does **not** verify account boundaries or
-classify them. `headings` suggests locations; use `hackluyt.sources search/read`
-to verify them. Its heuristic can miss headings and suggest ordinary paragraphs.
-Both `list` and `headings` return bounded results.
+| Command | Purpose |
+| --- | --- |
+| `doctor --source TEXT --db DATABASE` | Check local text, database schema, and writable directories; no API probe. |
+| `init --source TEXT --reference CITATION --contents-heading HEADING` | Seed a work log from compatible Roman-numbered contents; preserve an existing inventory. Other formats need a small source-specific inventory step. |
+| `headings --source TEXT --from-line N --limit N` | Suggest body headings; verify their boundaries by reading the source. |
+| `list --limit N --offset N` / `status` | Read a bounded inventory page or summarize progress. `list --section ID` selects entries. |
+| `mark SECTION --lines A-B --decision include --status located` | Patch an entry with verified inclusive line bounds and progress. |
+| `packet SECTION ... -o FILE` | Combine located spans and citations into a bounded extraction prompt. |
+| `check FILE` | Check a candidate JSON array's fields/types, required values, scope, and IDs; no evidence review or import. |
 
-After reading an account, `mark SECTION --lines FIRST-LAST --decision include
---status located` records verified inclusive line bounds. Decisions are `pending`,
-`include`, `support`, `exclude`, or `uncertain`. Progress is `pending`, `located`,
-`drafted`, `reviewed`, or `done`. `--notes` replaces the account's note; exclusions
-require a reason. `--voyage-id ID`, repeated as needed, replaces its linked ID
-list. A completed included account requires IDs. The coordinator alone edits
-this work log; it can add a plainly named entry for material absent from contents.
+The inventory stores `source` relative to its own directory, a `reference`, and an
+`accounts` array. Entries use `section`, `title`, `start_line`, `end_line`,
+`decision`, `status`, `voyage_ids`, and `notes`.
 
-```sh
-# These sections need verified bounds before a packet can be made.
-python -m hackluyt.ingest packet XXVIII XXIX -o sources/hakluyt/candidates/barbary-packet.md
-python -m hackluyt.ingest check sources/hakluyt/candidates/barbary-v1.json
-```
+Decisions: `pending`, `include`, `support`, `exclude`, `uncertain`.
+Statuses: `pending`, `located`, `drafted`, `reviewed`, `done`.
+`mark --notes TEXT` replaces the note; repeated `--voyage-id ID` replaces linked
+IDs. Exclusions need a reason; a completed included entry needs voyage IDs.
+`packet` refuses existing output and oversized selections (40,000 characters by
+default, adjustable with `--max-chars`). These commands never write voyage rows.
 
-`packet` combines selected spans in source order, avoids duplicate lines, and
-includes each account's citation and line bounds. The default ceiling is 40,000
-characters for the complete packet; oversize packets fail instead of truncating.
-`check` checks JSON, field names, string/null types, required title/references,
-scope, and explicit IDs. It does not verify evidence or detect historical duplicates.
-Neither command writes voyage records.
+## API access
 
-For another source, supply `--accounts PATH` before the command. `init --source
-PATH --reference TEXT --contents-heading TEXT` works for the same Roman-numbered
-contents convention. Other source structures need a small source-specific
-inventory step or a hand-edited list, not a new general parser. The API runner
-and candidate checks are source-independent.
+Set `OPENAI_API_KEY` in the coordinating process's environment. Optional
+`OPENAI_PROJECT_ID` and `OPENAI_ORG_ID` select billing context. Keep credentials
+out of prompts, files, and Git. API usage is billed separately from a ChatGPT
+subscription. [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart).
 
-## API setup and permissions
+`python -m hackluyt.agents doctor` checks credential presence only. Real calls
+need authentication, model access, and HTTPS to `api.openai.com:443`; use the
+host's normal network approval mechanism when necessary. Workers receive text
+and have no tools or direct database access.
 
-Set `OPENAI_API_KEY` in the environment inherited by the coordinating process,
-using your normal credential setup. Do not put it in a prompt, source file,
-session JSON, or Git. API usage is billed separately from a ChatGPT subscription.
-Optional `OPENAI_PROJECT_ID` and `OPENAI_ORG_ID` select API billing context.
-See the [OpenAI quickstart](https://developers.openai.com/api/docs/quickstart).
+## Persistent conversations
+
+These example paths are placeholders for one source group. Choose a supported
+model explicitly; the runner uses GPT-5.6+ cache/reasoning settings and Standard
+service.
 
 ```sh
-python -m hackluyt.agents doctor
-```
-
-This reports **presence only**, never the credential. It makes no network call
-and does not establish authentication, credits, model access, or network access.
-The coordinating conversation needs Python execution, workspace read/write, and
-HTTPS access to `api.openai.com:443`. Follow the host's normal network approval
-process if required; do not disable its sandbox or change global permissions.
-Native sub-agent tools and a separately authenticated Codex CLI are unnecessary
-for API workers. Workers have no tools, credentials, shell, or direct DB access.
-The runner sends the supplied public source excerpts to the API.
-
-## Create, continue, inspect, export
-
-Choose a model explicitly. The following starting configuration uses
-[GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol), with medium
-reasoning and Standard service. The runner uses GPT-5.6+ cache/reasoning settings;
-it is not a compatibility wrapper for older models or other API providers.
-Account availability is only established by a successful real call.
-
-```sh
-python -m hackluyt.agents init data/agent-sessions/barbary-extract.json \
+python -m hackluyt.agents init data/agent-sessions/example/group-extract.json \
   --model gpt-6.2-sol --cache-key hackluyt:extract:v1 \
   --instructions prompts/extract.md --instructions docs/SCHEMA.md
 
-python -m hackluyt.agents turn data/agent-sessions/barbary-extract.json \
-  --prompt sources/hakluyt/candidates/barbary-packet.md --dry-run
+python -m hackluyt.agents turn data/agent-sessions/example/group-extract.json \
+  --prompt sources/example/candidates/group-packet.md --dry-run
 
-# Paid request: omit --dry-run only when ready to run extraction.
-python -m hackluyt.agents turn data/agent-sessions/barbary-extract.json \
-  --prompt sources/hakluyt/candidates/barbary-packet.md
-
-python -m hackluyt.agents reply data/agent-sessions/barbary-extract.json \
-  -o sources/hakluyt/candidates/barbary-v1.json
-python -m hackluyt.agents status data/agent-sessions/barbary-extract.json
+# Omit --dry-run to make one paid call.
+python -m hackluyt.agents reply data/agent-sessions/example/group-extract.json \
+  -o sources/example/candidates/group-v1.json
+python -m hackluyt.agents status data/agent-sessions/example/group-extract.json
 ```
 
-A follow-up is another `turn` on **the same session file**, supplying only the new
-question, correction, or missing excerpt. Do not resend the first packet. `init`
-copies instruction files once and fixes model, key, reasoning, cache options, and
-limits. Editing those files afterward does not alter existing conversations.
-Use another session for a new group or deliberately changed configuration.
+Only `turn` without `--dry-run` calls the API. Continue the same session with a
+new prompt file containing only the follow-up. For reviewers, initialize with
+`prompts/review.md`, `docs/SCHEMA.md`, and key `hackluyt:review:v1`.
 
-Create reviewer sessions the same way, using `prompts/review.md`, `docs/SCHEMA.md`,
-and key `hackluyt:review:v1`. Give a reviewer the cited excerpt and candidate array
-in a separate prompt, explicitly asking for the review format. Workers cannot
-open filenames mentioned in a prompt. Export reviewer JSON to a separate file;
-send its findings back to the original extraction session for corrections.
+`init` fixes the model, instruction text, key, and settings; it refuses an existing
+session. Later edits to instruction files do not change that session. The JSON
+file saves prompts, complete responses, and timings. With `store:false`, the
+runner replays this local history, including encrypted reasoning. Sessions under
+`data/agent-sessions/` are Git-ignored; preserve them for resumption.
 
-The session file contains instructions, prompts, complete API responses, and
-timings. Responses are requested with `store:false`; continuation replays local
-history, including encrypted reasoning items. The service's other data policies
-still apply. Preserve the session file to resume; it contains no API key and is
-ignored by Git under `data/agent-sessions/`. See [reasoning state preservation](https://developers.openai.com/api/docs/guides/reasoning#preserve-reasoning-without-stored-responses).
-
-`turn` prints a compact usage summary, not the generated records. `reply` exports
-the last completed text response and refuses to overwrite an existing file.
-Use a new revision filename after corrections. An incomplete or refused response
-is saved for inspection and returns failure; it cannot be exported as a completed
-draft. No model response is automatically imported. Use `ingest check`, evidence
-review, and duplicate reconciliation before the existing DB `create`/`set` calls.
+`turn` prints usage rather than candidate rows. `reply` exports completed text
+without overwriting an existing file. Incomplete/refused responses remain saved
+but return failure and cannot be exported as completed drafts. Import reviewed
+rows through the [database CLI/API](/home/doug/mlai/hackluyt/README.md#cli).
 
 ## Cache behavior and context limits
 
-Keep the key stable across related requests: `hackluyt:extract:v1` and
-`hackluyt:review:v1` are the initial groups. A new key per turn would defeat that
-grouping. Different session files with the same key still have separate histories.
-The key is not conversation storage or a guarantee of a cache hit. On GPT-5.6+
-it separates cache accounting; earlier models also use it for routing affinity.
-Unchanged prefixes and compatible request settings remain essential.
+Keep workflow keys and message prefixes stable; a key does not store history or
+guarantee a hit. The runner marks the fixed instruction/schema boundary and uses
+implicit caching for growing history. The default lifetime is 30 minutes;
+`init --cache-ttl 12h` increases it at a higher write rate.
+[Cache documentation](https://developers.openai.com/api/docs/guides/prompt-caching).
 
-The runner puts fixed instructions/schema first, marks their boundary explicitly,
-keeps implicit caching enabled for the growing conversation, and uses a 30-minute
-cache lifetime. Set `init --cache-ttl 12h` only for planned longer reuse; writes
-cost more. It preserves messages and reasoning settings instead of rewriting
-history. See the [current caching guide](https://developers.openai.com/api/docs/guides/prompt-caching).
+`status` reports cumulative input, cached reads, cache writes, and output, plus
+raw usage and timing for the last response. Missing usage is null. Inspect useful
+follow-ups to assess reuse; do not pad prompts or run cache-only probes. Apply
+[current rates](https://developers.openai.com/api/docs/pricing) separately to
+ordinary input, cached reads, cache writes by lifetime, and output.
 
-`status` reports cumulative input, cached input, cache-write, and output tokens;
-the last response includes raw usage, including write lifetime breakdowns when
-returned. Missing usage is null, not an asserted zero. Check a substantive pilot
-follow-up for cache hits before scaling. A short prefix, expiry, changed settings,
-or a first request can legitimately produce zero cached tokens. Do not pad prompts
-or make purposeless paid calls to obtain hits. Use actual usage and
-[current prices](https://developers.openai.com/api/docs/pricing) to assess cost;
-cache writes, reads, and ordinary input are separate billing categories.
+| Initialization option | Default |
+| --- | ---: |
+| `--max-prompt-chars` | 60,000 per new prompt |
+| `--max-input-chars` | 160,000 serialized input characters, including history |
+| `--max-output-tokens` | 8,192, including reasoning |
 
-Defaults are 60,000 characters per new prompt, 160,000 serialized input characters
-including accumulated history, and 8,192 maximum output tokens including reasoning.
-These character guards are not token counts or dollar budgets; encrypted reasoning
-can also consume their allowance. Adjust them explicitly at initialization if the
-pilot warrants it. There is no silent truncation or automatic compaction. Finish
-related work, save conclusions with citations, and start a fresh bounded group
-before history becomes unwieldy. Keep one or two extractors and one reviewer
-active, with a single coordinator writing shared progress and SQLite.
+Character limits are not token or dollar budgets; encrypted reasoning also takes
+space. Oversized input fails without truncation. Save cited conclusions and start
+a fresh bounded group before history becomes unwieldy.
 
 ## Failures and resumption
 
-There are no automatic network retries. A timeout or interruption may occur after
-a billable request reached the service; inspect API usage before retrying. HTTP
-errors report status without echoing potentially sensitive error bodies. Saved
-responses and usage are available locally; a response lost in transit cannot be
-recovered by this stateless runner. The previous completed history remains intact.
+There are no automatic retries. A timeout or interruption may follow a billable
+request; inspect saved status and API usage before retrying. A response lost in
+transit cannot be recovered by this stateless runner. Completed history remains
+intact. HTTP errors report status without echoing potentially sensitive bodies.
 
-A lock file containing the process ID prevents simultaneous turns on one session.
-Distinct session files can run concurrently. An abruptly killed process can leave
-a lock; confirm that its process has stopped before removing that file. Writes
-replace session files atomically. `init` refuses an existing session, and `turn`
-never changes its saved model/key. Runtime errors use JSON stderr and exit 1;
-an incomplete API response returns its saved usage/error on stdout and exits 1.
-Argument errors exit 2; keyboard interrupts exit 130.
+A PID lock prevents simultaneous turns on one session. Separate sessions can run
+concurrently; remove a stale lock only after confirming its process has stopped.
+Session writes are atomic. Runtime failures exit 1, argument errors 2, interrupts
+130. An incomplete response returns saved usage/error on stdout and exits 1.
 
-On catalogue resumption, check linked IDs and search source references before
-creating rows. A stop can happen between a successful DB write and updating the
-account list. Never replay a batch of creates blindly. Existing `set` patches
-only supplied fields: retain earlier references and unrelated evidence explicitly.
+Before resuming catalogue writes, check linked IDs and source references: a write
+may have succeeded before the work log was updated. Never blindly replay creates;
+`set` patches only supplied fields, so retain earlier evidence during updates.

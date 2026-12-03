@@ -1,149 +1,80 @@
-# Age of Sail voyage data: research and plan
+# Scope and source priorities
 
-Research date: **2 December 2026**. The basic SQLite catalogue and CLI are implemented; the acquisition plan below remains proposed. Links below point primarily to collection custodians, project documentation, and scholarly projects. Access descriptions distinguish documented downloads from material that still needs acquisition work; bulk downloads and importers have not been tested.
+This catalogue covers exploration and trading voyages departing in **1450–1850**.
+It combines curated significant expeditions with systematic collections defined
+by company, route, port series, or source/date range. Completeness claims apply
+to those selections, not to every voyage that sailed.
 
-**Recommendation:** build a compact catalogue of voyages beginning in **1450–1850**, covering significant exploration/trading expeditions and systematic collections of commercial voyages. Start with **one SQLite table, mostly free-text fields**. Store the route as a list of known ports of call, voyage start/end dates as separate text strings, and provenance through ordinary bibliographic citations, archival references, and dataset record links. Reuse existing datasets and fill gaps from narratives and archives. **Purely military voyages and patrols are excluded for now; there is no minimum vessel size.** Compact, readable records take priority over elaborate search and normalization; auxiliary indices can come later.
+Record structure and conventions are in [SCHEMA.md](/home/doug/mlai/hackluyt/docs/SCHEMA.md).
+Use [ingest.md](/home/doug/mlai/hackluyt/prompts/ingest.md) to launch collection work;
+[LOGS.md](/home/doug/mlai/hackluyt/docs/LOGS.md) records completed coverage.
 
-**Initial acquisition priority:** early long-distance, destination-based voyages between continents, especially the fifteenth, sixteenth, and early seventeenth centuries. Begin with **Hakluyt's *Principal Navigations*, Volume XI: Africa, in the Goldsmid edition**, now [available locally](/home/doug/mlai/hackluyt/sources/hakluyt/README.md). Process its qualifying accounts as a collection, following the [ingestion workflow](/home/doug/mlai/hackluyt/docs/INGESTION.md). A bounded **1595–1620** selection from Dutch-Asiatic Shipping is the next structured collection. Defer whaling and sealing. This changes acquisition order, not the overall 1450–1850 window.
+## Scope
 
-## Does this already exist?
+- **Priority:** early intercontinental exploration and destination-based trade,
+  especially the fifteenth through early seventeenth centuries. Failed, diverted,
+  and lost attempts qualify; reaching the destination is not required.
+- **Dates:** use departure years 1450–1850 inclusive, retaining the whole journey
+  when it ends later. Qualify uncertain departures and label any out-of-window
+  extension explicitly. Mixed sail/steam propulsion is recorded as documented.
+- **Significance:** curated entries need a supported inclusion reason, such as
+  route development, trade connections, surveying, science, or diplomacy.
+  Systematic collections can include individually routine trading voyages.
+- **Military activity:** exclude pure military expeditions, patrols, blockades,
+  and troop transports. Naval-sponsored exploration and mixed commercial/military
+  voyages can qualify. Privateering or raiding needs an explicit inclusion reason.
+- **Vessel size:** no tonnage or length floor. Include independently documented
+  voyages by small or unknown-size craft. Subsidiary boats normally belong in
+  the parent voyage's notes unless they undertake a separate expedition.
+- **Deferred:** whaling, sealing, local fishing, routine coastal/harbor traffic,
+  ferries, and purely inland transport. Necessary river segments of an included
+  seagoing voyage remain part of its account.
 
-Substantial parts do. This survey did **not identify a single comprehensive, global database of major exploration and trading voyages across the whole period**. That is a research finding, not proof that no other relevant project exists. The strongest resources specialize by company, region, trade, or type of record. A useful contribution here would be connecting those resources with a carefully curated exploration catalogue, consistent identities, and explicit provenance.
+The data uses one SQLite table with mostly text fields. Repeated names and
+qualified prose keep records readable; conventional citations support their
+facts. Text search is available now. Add derived indices only when an actual
+query needs them; detailed normalization and geographic tracking can wait.
 
-“All major voyages” needs an editorial definition. “All trading voyages” is a much larger undertaking: the Sound Toll collection alone documents roughly 1.8 million passages. A passage is not necessarily a complete voyage, and surviving records are not a census of everything that sailed. [University of Groningen: Sound Toll Registers](https://www.rug.nl/news/2017/05/sound-toll-registers-online-needs-volunteers?lang=en)
+## Acquisition order
 
-### Existing datasets worth starting with
+Hakluyt Volume XI is complete under the recorded selection rules. The next
+structured collection is provisionally **Dutch-Asiatic Shipping departures in
+1595–1620**. Then extend to other Hakluyt volumes, early East India accounts, and
+Portuguese and Spanish intercontinental sources. Expand one declared collection
+at a time, retaining its selection rules and unresolved cases in the log.
 
-The quantities below describe the providers' collections, before our date/scope filters and deduplication; they must not be added together as a voyage total.
+The source survey below was made on **2 December 2026**. It found substantial
+specialized collections, but no single comprehensive global voyage database for
+this period. Coverage remains strongest for European-administered records.
+Early voyages before 1595, non-European operators, and independent regional trade
+need further acquisition, including Indian Ocean, East Asian, Ottoman, African,
+and Indigenous American/Pacific sources.
 
-| Resource | Coverage and useful information | Acquisition and cautions |
+## Structured collections
+
+Access and licensing notes are research leads; exports and reuse terms should be
+checked when acquiring each source. Provider counts, toll passages, cargo lists,
+and weather observations cannot simply be added as distinct voyages.
+
+| Collection | Coverage and value | Acquisition notes |
 | --- | --- | --- |
-| **[Dutch-Asiatic Shipping (DAS), Huygens Institute](https://www.huygens.knaw.nl/en/resources/dutch-asiatic-shipping-in-the-17th-and-18th-centuries-2/)** | Netherlands–Asia, 1595–1795; over 4,700 outward and 3,400 homeward sailings. Ship, captain, capacity, construction, VOC chamber, dates, Cape stopovers, crew, return cargo value, incidents. | Excellent first commercial collection. Searchable scholarly database; establish a supported export and dataset reuse terms before bulk ingestion. These are sailings, not 8,100 distinct hulls. It does not provide all intra-Asian shipping. |
-| **[Boekhouder-Generaal Batavia (BGB)](https://bgb.huygens.knaw.nl/?page_id=40)** | VOC cargo records within 1700–1801, covering 55 accounting years; over 18,000 database “voyages” and about 250,000 product references. Particularly valuable for intra-Asian commerce, quantities, currencies, and links to DAS. | Documentation describes Excel export, limited to 65,536 result rows. Coverage is discontinuous. One cargo list may represent multiple ships, and multiple cargo lists may represent one journey. Use these to compile voyage and cargo descriptions; do not turn every cargo list into a voyage row. |
-| **[SlaveVoyages](https://www.slavevoyages.org/)** | Transatlantic and intra-American forced transportation. The documented 2019 transatlantic release has 36,108 voyages and 274 variables: routes, ships, owners, captains, people embarked/disembarked, and outcomes. | [Downloads and codebooks](https://legacy.slavevoyages.org/voyage/downloads) document SPSS releases. Select and pin a specific release; current interfaces and archived exports can differ. Preserve recorded versus imputed values and distinguish individual voyage records from aggregate estimates. Verify redistribution terms. |
-| **[Whaling History downloads](https://whalinghistory.org/participate/download/)** | Several national whaling collections. [American offshore voyages](https://research.mysticseaport.org/databases/whaling-voyages/intro/) extend from the 1700s into the 1920s; useful vessel, master, voyage, and catch information. | Deferred while we focus on earlier destination-based voyages. Downloadable packages include field descriptions and citation information. American Offshore Whaling Voyages is explicitly CC BY 4.0; its download page lists a June 2026 update. Filter by our departure dates. Some other collections require contacting their authors. |
-| **[Sound Toll Registers Online](https://www.soundtoll.nl/)** | Baltic gateway passages, 1497–1857: dates, masters, origins/destinations, commodities and duties, subject to period-specific coverage. | The current site requires JavaScript. [STRO 2.0 documentation](https://github.com/dhofu/stro20) provides a reproducible restructuring and links to [deposited data](https://doi.org/10.6084/m9.figshare.27176202). It uses a specified legacy snapshot, not necessarily the latest corrections. Check deposit terms and version; retain passage IDs and do not infer ship nationality from a master's domicile. |
-| **[Navigocorpus](https://navigocorpus.huma-num.fr/) / PORTIC** | Shipping evidence organized around dated places and actions. Navigocorpus reports 255,095 points on 1 January 2026; the PORTIC subset concerns eighteenth-century French ports. | Online guest queries; the [PORTIC repository](https://gitlab.huma-num.fr/portic/navigocorpus) identifies CSV/XLSX files and PostgreSQL import tooling. Inspect the actual snapshot, dictionary, and data license before import. PORTIC overlaps Navigocorpus: these are not independent populations. Its dated points would need summarizing into our voyage rows and route lists. |
-| **[CLIWOC, PANGAEA release 2.1](https://doi.pangaea.de/10.1594/PANGAEA.611088)** | Logbook observations, nominally 1750–1854; over 280,000 daily weather observations from British, Dutch, French, and Spanish sources, with voyage/position information. | Downloadable tab-delimited archives; CC BY 3.0. Good for enriching tracks, not establishing an exhaustive voyage list. Filter actual dates: repository metadata includes observations beyond the nominal end year. Weather-observation rows and dataset counts are not voyage counts. |
+| [Dutch-Asiatic Shipping (DAS)](https://www.huygens.knaw.nl/en/resources/dutch-asiatic-shipping-in-the-17th-and-18th-centuries-2/) | Netherlands–Asia, 1595–1795; ships, captains, capacity, VOC chambers, dates, Cape calls, crew, and outcomes. | Establish a supported export and reuse terms. Outward/homeward sailings are distinct source units; coverage does not include all intra-Asian shipping. |
+| [Boekhouder-Generaal Batavia (BGB)](https://bgb.huygens.knaw.nl/?page_id=40) | VOC cargo records, discontinuously within 1700–1801; intra-Asian commerce, quantities, currencies, and DAS links. | Documentation describes Excel export. Cargo lists and journeys have a many-to-many relationship; a listed “voyage” may not be a new catalogue row. Some zero product values mean missing, and dates may describe only arrival or departure. |
+| [SlaveVoyages](https://www.slavevoyages.org/) | Transatlantic and intra-American forced transportation: ships, routes, owners, captains, people transported, and outcomes. | [Downloads/codebooks](https://legacy.slavevoyages.org/voyage/downloads) describe archived SPSS releases. Identify the release and redistribution terms; distinguish recorded facts, imputations, and aggregate estimates. |
+| [Sound Toll Registers Online](https://www.soundtoll.nl/) | Baltic gateway passages, 1497–1857: masters, origins/destinations, commodities, and duties. | [STRO 2.0](https://github.com/dhofu/stro20) links to a [deposited legacy snapshot](https://doi.org/10.6084/m9.figshare.27176202). Check version and terms, retain passage IDs, and avoid treating a master's domicile as ship nationality. |
+| [Navigocorpus](https://navigocorpus.huma-num.fr/) / PORTIC | Dated shipping movements; PORTIC focuses on eighteenth-century French ports. | The [PORTIC repository](https://gitlab.huma-num.fr/portic/navigocorpus) identifies CSV/XLSX data. Check the dictionary/license and summarize dated points into voyages. PORTIC overlaps Navigocorpus. |
+| [CLIWOC, release 2.1](https://doi.pangaea.de/10.1594/PANGAEA.611088) | Logbook weather/position observations, nominally 1750–1854; useful for later track enrichment. | Tab-delimited downloads, CC BY 3.0. Filter actual dates; observations are not a voyage census. |
+| [Whaling History](https://whalinghistory.org/participate/download/) | National whaling collections, including [American offshore voyages](https://research.mysticseaport.org/databases/whaling-voyages/intro/) with vessel, master, and catch information. | Deferred. Download packages include field/citation notes; the American collection is CC BY 4.0. Filter departure dates; some collections require author contact. |
 
-**First acquisition order:** Hakluyt Volume XI for systematic narrative extraction, then early DAS records for structured commercial coverage. Extend to other Hakluyt volumes, early East India accounts, and Portuguese and Spanish intercontinental sources. The da Gama journal remains a useful later source. SlaveVoyages and BGB remain useful later collections; whaling and sealing are deferred. Treat Sound Toll and Navigocorpus as later regional collections requiring more interpretation. Daily tracks from CLIWOC are optional later enrichment; the initial route field only needs known ports of call.
+## Narratives and archives
 
-### Narratives and archives needed to fill the gaps
-
-| Source family | What to use it for; practical starting point |
+| Source family | Starting points and limits |
 | --- | --- |
-| **Later source: da Gama, 1497–1499** | *A Journal of the First Voyage of Vasco da Gama, 1497–1499*, translated and edited by E. G. Ravenstein (Hakluyt Society, 1898): [Gutenberg transcription](https://www.gutenberg.org/ebooks/46440), [digitized edition](https://archive.org/details/ajournalfirstvo00ravegoog). A useful early Europe–India undertaking for later expansion. Work from the voyage narrative, distinguishing it from editorial commentary and appended material. Use the scan to check citations and doubtful readings. |
-| **Hakluyt and edited voyage narratives** | Start the exploration catalogue with a bounded selection from *The Principal Navigations*. The [Penn library index](https://onlinebooks.library.upenn.edu/webbin/metabook?id=hakluyt) connects a 16-volume nineteenth-century edition to scans and Gutenberg transcriptions. The [Hakluyt Society](https://www.hakluyt.com/) publishes scholarly editions of primary travel records, including material far beyond Hakluyt himself. Record the edition, translator/editor, volume, and page; a reprint is not a new voyage or independent witness. Extend the bibliography to Purchas, Ramusio, and voyage-specific critical editions rather than treating one anthology as comprehensive. |
-| **English/British East India Company** | Begin with Lancaster's 1601–1603 East India voyage and the earlier 1591 expedition in Clements R. Markham's [*The Voyages of Sir James Lancaster … to the East Indies* (Hakluyt Society, 1877)](https://archive.org/details/voyagesofsirjame00markrich), available as scans and full text. Treat multiple accounts of one undertaking as evidence for the same voyage rows. The British Library's [IOR/L/MAR/B catalogue](https://searcharchives.bl.uk/catalog/036-001104527) and [QDL finding aid](https://qdl.qa/en/finding-aid-iorlmar-marine-department-records-1600-c-1879) provide later archival leads. QDL is a selected digitized subset, not the entire EIC archive. |
-| **Portuguese and Spanish voyages** | NOVA's [Carreira da Índia captain lists](https://eve.fcsh.unl.pt/index.php/pt/listagens/carreira-da-india-capitaes-e-capitaes-mores) offer early Portuguese candidates, not a complete ship/route database. For Spanish Atlantic trade, use [PARES ship-register descriptions](https://pares.cultura.gob.es/ParesBusquedas20/catalogo/description/105958/imprimir) and the [New Spain Fleets project](https://wp.lancs.ac.uk/newspainfleets/?page_id=643&lang=en), which identifies registers, passenger licenses, and Mexican return-voyage records. Its corpus page describes work in progress, not a verified downloadable voyage table. Manila–Acapulco needs its own bibliography and extraction project; no complete reusable dataset was verified here. |
-| **French company voyages** | [Mémoire des hommes: ship outfittings](https://www.memoiredeshommes.defense.gouv.fr/territoires-expeditions/activites-commerciales/compagnies-des-indes/armements-des-navires) and [crew/passenger collections](https://www.memoiredeshommes.defense.gouv.fr/actualites-culturelles-2/actualites-archivees/actualites-archivees-2018/compagnie-des-indes--de-nouvelles-donnees-en-ligne) provide another company-focused route into the evidence. The latter describes long-distance crew rolls from Lorient/Port-Louis, 1719–1790. Verify current retrieval/export facilities; “armement” here concerns equipping a voyage, not simply its guns. |
-| **Commercial movements, ownership, and losses** | [TNA port books, 1565–1799](https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/merchant-trade-records-port-books-1565-1799/) record ships, masters, merchants, goods and duties, with substantial gaps. [TNA's merchant-ship guide](https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/registration-merchant-ships/) points to Lloyd's Register from 1764 and Lloyd's List from 1734. Use registers for vessel attributes and shipping reports for movements/incidents; an annual register entry is not evidence that a particular voyage occurred. |
-| **Captured merchant ships** | [The Prize Papers](https://www.nationalarchives.gov.uk/professional-guidance-and-services/our-research-and-academic-collaboration/our-research-projects/collections-and-archives-research/the-prize-papers/) digitization project covers High Court of Admiralty material, 1652–1815. The [Dutch subset](https://prizepapers.huygens.knaw.nl/about) includes journals, cargo lists, accounts and interrogations. Rich evidence for commerce, capture, and ownership, but selected by wartime seizure; portal coverage is not equivalent to the entire archive. |
-| **Asian networks and non-European operators** | ANRI's [published Batavia Daily Journals](https://sejarah-nusantara.anri.go.id/daily_journals_volumes/) and [marginalia](https://sejarah-nusantara.anri.go.id/marginalia/) provide searchable entry points into regional movements. They retain a colonial administrative perspective; ANRI explicitly notes incomplete registration of private merchant traffic in its [ship index](https://sejarah-nusantara.anri.go.id/marginalia_ships/?first_letter=T). Okinawa's [Rekidai Hōan introduction](https://www.pref.okinawa.jp/bunkakoryu/bunkageijutsu/1009556/1009653/1009658/1009665.html) identifies Ryukyuan diplomatic/trading documents as a complementary source family. These require language expertise and document-level extraction, not just European ship-name searches. |
-
-The largest remaining research gaps are **1450–1595**, non-European commercial operators, and independent regional trade. Indian Ocean, Chinese/Japanese, Ottoman/Mediterranean, African, and Indigenous American/Pacific sources deserve explicit acquisition tracks. Scandinavian companies and Russian exploration also need dedicated surveys. This initial source list is strongest for European-administered records; a global remit should not be mistaken for global coverage.
-
-## Proposed scope and counting rules
-
-**Dates.** Use departures from 1450 through 1850 inclusive as the initial core. Retain the full journey when it ends after 1850. Keep out-of-window records from an imported collection available as an extension, and label uncertain departures that only possibly overlap the window. This is a practical project boundary, not a claim that sail ended in 1850. Record propulsion at the time of the voyage: sail, sail/oar, auxiliary steam, steam, or unknown. Keep mixed-propulsion voyages distinguishable.
-
-**Initial focus.** Prioritize undertakings aimed at reaching or connecting distant ports, markets, or regions across continents: exploration, establishing a route, and long-distance trade. “Destination-based” describes the undertaking, not a requirement to reach the destination or return successfully. Failed, diverted, and lost voyages remain eligible. Only actual calls belong in `route`. Open-ocean hunting voyages, routine coastal traffic, and local fishing are deferred while this initial collection takes shape; later centuries remain eligible but are not the first acquisition priority.
-
-**“Major.”** Maintain two memberships, which can overlap:
-
-- **Curated significant voyages:** documented exploration, surveying, scientific, diplomatic, or commercial expeditions whose significance is supported by a scholarly source. Record an inclusion reason and citation: route development, sustained trade connections, geographic investigation, or a consequential encounter. Failed and interrupted attempts qualify. Avoid a significance score that merely rewards fame, European nationality, or surviving paperwork.
-- **Systematic trade collections:** all qualifying records in a declared company, route, port series, or source/time slice. Routine trading voyages belong here even when individually unremarkable. State the selection rule and source coverage so users can perform comparisons without relying on our editorial choices.
-
-**Boat size.** Do not impose a tonnage or length floor. Include an independently undertaken seagoing or substantial regional voyage if it meets the collection rule. Small craft and unknown-size vessels remain eligible. Describe boats launched from a parent vessel in the voyage's notes unless they undertake a separately documented expedition. Initially defer routine harbor work, ferries, and purely inland transport; describe necessary river segments of included voyages. Offshore whaling/sealing may fit the eventual commercial scope, but is deferred along with ordinary local fishing.
-
-A “100-ton minimum” would discard poorly measured vessels and require comparisons between unlike measures. Store original capacity/tonnage units and measurement systems; expose optional size filters only where values are meaningfully comparable. Do not infer tonnage solely from a label such as caravel, junk, or sloop.
-
-**Military expeditions.** Exclude purely military expeditions and patrols for now, including battle cruises, blockades, and purely military troop transport. Include naval-sponsored exploration/survey voyages and commercial expeditions with military activity; describe their mixed purposes and relevant incidents in text. Privateering/raiding needs an explicit inclusion reason and does not automatically qualify as trade.
-
-**What counts as one row?** Normally, one vessel's voyage: a documented undertaking from departure to return, arrival elsewhere, loss, abandonment, or another stated endpoint. Store an expedition name in text when several ships share an undertaking. Their individual voyages can have separate rows without a separate expedition table. Follow a source's outward/homeward divisions when useful, explaining the relationship in notes.
-
-If an account only describes a fleet collectively, retain one row marked `record_scope = fleet`, with the known ships listed in text. Do not invent individual ship histories. If that row is later replaced by individual vessel voyages, avoid retaining it as an additional counted voyage. The scope label makes this limited exception visible without introducing a hierarchy.
-
-Port calls, cargo entries, incidents, and subsidiary boat journeys belong within the row's fields. Several sources describing the same voyage should enrich one row. A standalone toll passage is not automatically enough to reconstruct an entire voyage.
-
-## A single voyage table
-
-Use one table, `voyages`, with a stable `id` and mostly `TEXT` columns. The following is a starting field list to refine while entering examples. Names, people, places, cargo, and sources can repeat across rows. That duplication is an acceptable cost of keeping each record readable on its own.
-
-| Field(s) | Contents |
-| --- | --- |
-| `id`, `title` | Stable row identifier and a short readable voyage label. |
-| `record_scope`, `expedition` | Usually `vessel`; `fleet` for a collective account. Expedition name or wider undertaking, if applicable. |
-| `ship_name` | Name during the voyage, with aliases or renamings where useful; a list for a fleet account. |
-| `ship_type`, `rig`, `propulsion` | Descriptions as documented. Preserve unfamiliar original terms and qualify uncertain identifications. |
-| `size`, `ship_details` | Tonnage/capacity/dimensions with original units; build date/place, material, or other useful identifying details. These can be short prose descriptions. |
-| `flag`, `home_port` | Reported flag/allegiance and home or registry port, with qualifications where necessary. Avoid inferring these from the captain's origin. |
-| `owner`, `operator`, `sponsor` | Names of owners, charterers/operators, companies, or sponsoring authorities as applicable. Explain shared ownership or changes in text. |
-| `captain`, `master`, `other_people` | Captain and sailing master separately when the source distinguishes them; pilots, expedition commanders, supercargoes, and other relevant people. Describe changes during the voyage in the same field. |
-| `start_date`, `end_date` | Separate text strings for the beginning and end of the voyage, at the precision the evidence supports. |
-| `route` | A list of known ports of call in travel order where known, stored in one text field. |
-| `purpose`, `collection`, `inclusion_note` | Exploration/trade/survey/etc.; the source collection or editorial grouping; a short reason for inclusion when needed. Multiple purposes or collections can be listed in text. |
-| `cargo` | Goods, quantities, units, values/currencies, and loading/unloading details where available. Summarize rather than create an inventory of linked commodity records. |
-| `people_aboard` | Crew, passengers, enslaved people, and other groups or individuals; counts and significant changes where documented. Record people here rather than as cargo. |
-| `outcome`, `ship_fate` | Result of this voyage and, if known, the vessel's eventual fate. Distinguish capture, wreck, disappearance, return, and diversion in prose. |
-| `notes` | Incidents, uncertainties, disputed facts, route qualifications, and other details that do not fit neatly elsewhere. |
-| `references` | Conventional citations and links, including the page/folio or dataset record ID, with enough context to identify which facts each reference supports. |
-
-Most fields are optional. A usable row needs an ID, an identifiable voyage description, and a reference, with whatever dates, places, and vessel information the evidence provides. Missing captain, size, cargo, or exact dates should not prevent entry.
-
-### Dates and routes
-
-Date strings should preserve precision without requiring separate bounds, precision codes, or calendar tables. Prefer the following readable forms when they fit; allow ordinary text for more difficult cases. These are illustrative formats, not historical claims.
-
-| Evidence available | Example value for either date field |
-| --- | --- |
-| Exact date | `1610-05-12` |
-| Month only | `1610-05` |
-| Year only | `1610` |
-| Approximate year or season | `c. 1610` or `spring 1610` |
-| Bounded uncertainty | `between 1610 and 1612` or `before 1610-05` |
-| Disputed date | `1610 or 1611 (sources disagree)` |
-| Unknown | Leave blank / SQL `NULL`. |
-
-Add calendar or year-start qualifications in the string or notes when needed; do not silently turn a year-only date into January 1. The start and end fields describe the whole voyage. A document's publication date, accounting year, or date of duty payment is not necessarily a voyage date. Automatic sorting and date-range queries are deliberately deferred.
-
-For `route`, use one port per line within the cell. Preserve repeat visits and distinguish historical names with a familiar modern name in parentheses when helpful. Dates for individual calls are optional notes, not required subrecords. If order is uncertain or an intermediate call is only reported tentatively, say so in notes. Keep intended-but-unvisited destinations in the purpose or notes rather than presenting them as actual calls. No coordinates, legs, tracks, or separate port table are required for the initial catalogue.
-
-### Provenance through references
-
-Use ordinary reference channels: author/title/edition/volume/page for books, repository/shelfmark/folio for manuscripts, and dataset name/release/record ID or a stable record URL for databases. A row can have numbered references, with matching markers in fields or notes when different facts come from different sources. For example, a note can say `Captain and dates: [1]; cargo: [2], pp. 41–43`. If one source supports the entire row, say that once in `references`.
-
-This should let a reader locate the evidence for a particular fact without maintaining source, assertion, evidence-link, or resolution tables. For a disagreement, cite both accounts and explain it briefly in the relevant field or notes. Keep original units and unfamiliar terms where they matter; qualify estimates and imported imputations in text. Blank means unknown; zero should mean an evidenced zero. Two retellings of the same original account do not constitute independent corroboration.
-
-## How to extract and reconcile the evidence
-
-The local source CLI and a practical workflow are documented in [SOURCES.md](/home/doug/mlai/hackluyt/docs/SOURCES.md). Extract or OCR once, search the resulting text, and give each agent a bounded account with its citation. Agents return candidate records for review; the existing database CLI handles accepted entries.
-
-1. **Choose a bounded source collection.** Record its citation, coverage, access/reuse conditions, and the edition or dataset release being used. A short bibliography or research note is sufficient. Prefer existing downloads and transcriptions; retain useful copies as working material where permitted.
-2. **Map structured data into the voyage fields.** Use a small source-specific importer when worthwhile. Keep the provider's record ID/link in `references`, explain meaningful transformations, and carry estimates or ambiguous values into text with appropriate qualifications. Rerunning an import should update or skip an existing voyage rather than duplicate it.
-3. **Work through narratives systematically.** Use contents, indexes, chronological lists, and bibliographies to identify accounts. Keep a simple progress list of what has been read and what remains. Distinguish actual voyages from plans, instructions, geography, and retellings. Use OCR or handwriting recognition when needed, keeping page/folio references so the original can be checked.
-4. **Use language models to draft rows.** Supply the source text and the field list; ask for a compact description with references and explicit uncertainty. Leave unsupported fields blank. Check names, dates, and whether the voyage actually took place against the cited account before accepting the row. Model memory is not a reference.
-5. **Combine duplicate accounts carefully.** Compare ship names, dates, captains, owners, and route. Same name alone is insufficient. Add information and citations to the existing row when accounts describe the same voyage; explain uncertain matches in notes instead of forcing them. Repeated vessel names across different voyages are expected and do not require a separate identity registry.
-6. **Review for useful accuracy.** Check citations, duplicate voyages, obvious date contradictions, route order, and whether imported quantities or missing values have been misread. Review a sample of each bulk import and investigate anomalies. Use the pilot to estimate the work per voyage and identify where extraction misses or invents information.
-
-Two source-specific traps show why adapters matter. BGB sometimes represents a journey with several cargo-list “voyages,” supplies only one arrival-or-departure date, and uses zero for absent product values; importing its labels literally would create false journeys and prices. [BGB methodology](https://bgb.huygens.knaw.nl/?page_id=40) English port-book dates can be dates of duty payment, and declared destinations can be misleading; neither should automatically become an observed arrival or completed route. [TNA port-book guide](https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/merchant-trade-records-port-books-1565-1799/)
-
-## Storage
-
-**Start with a SQLite file containing the single `voyages` table.** It suits local research and is easy to distribute as a single file. [SQLite: appropriate uses](https://www.sqlite.org/whentouse.html) Use an integer primary key and text fields, including multiline text for route lists and references. Keep corrections in this table, back it up normally, and export CSV for inspection or sharing. There is no need for a parallel curation database or a mandatory reconstruction pipeline.
-
-The tradeoff is intentional: text search is easy, while questions about date intervals, port aliases, shared owners, or quantities may require reading records or a small analysis script. We accept repeated names and descriptive values to keep the catalogue compact. Do not build separate tables for ships, people, ports, events, cargo, citations, or individual facts at this stage.
-
-If a useful query becomes cumbersome, add a derived index of ports of call, years, names, or other terms later. Those indices should be rebuildable aids to searching the voyage rows, without requiring every entry to be broken into a hierarchy of linked records. More elaborate geographic storage or server infrastructure can wait for a demonstrated need.
-
-## First milestone
-
-Build a small end-to-end catalogue before attempting exhaustive acquisition:
-
-1. **Inventory and pilot within Hakluyt Volume XI.** Locate account boundaries, identify supporting material and exclusions, and extract two or three qualifying accounts. Create individual vessel rows where supported, or a fleet row where the account remains collective. Check the distinction between the narrative, its editor's notes, and appended accounts before accepting facts.
-2. **Work through the whole collection.** Use bounded, continuing agent conversations for related accounts, review their drafts, and enter accepted records through one coordinator. Every section should receive a disposition, and unresolved cases should remain visible. Measure progress by coverage of the volume, not an arbitrary voyage quota. Partial dates, unknown-size vessels, changing captains, and incomplete returns are useful cases to retain, not obstacles to entry.
-3. **Try both acquisition paths.** Use the narratives for source extraction and DAS for structured mapping. Check that citations locate the evidence for dates, route, cargo, and other facts, and that combining sources enriches rather than duplicates rows. Preserve a source's outward/homeward divisions when useful and explain them; do not count the same undertaking again as an additional round-trip row.
-4. **Read and search the result.** Check whether a row tells a useful voyage story on its own. Try finding voyages by ship, captain, port, and approximate period. Accept manual reading for harder questions and record which auxiliary indices would actually help.
-5. **Expand one collection at a time.** Extend early Portuguese and Spanish coverage and add sources for non-European operators and other languages. Keep brief coverage notes describing what has been processed and what remains. Claims of completeness should refer to a named collection or bibliography, never to every voyage that actually happened.
-
-Use the pilot to learn which fields the sources support and where further reading is needed. The initial task is to collect readable, well-referenced voyage records in the existing single table.
+| Hakluyt and edited narratives | The [Penn index](https://onlinebooks.library.upenn.edu/webbin/metabook?id=hakluyt) connects the 16-volume Goldsmid edition to scans and transcriptions. The [Hakluyt Society](https://www.hakluyt.com/) offers editions of many other primary accounts. Extend to Purchas, Ramusio, and critical editions; distinguish original testimony from later editorial additions. |
+| Da Gama, 1497–1499 | Ravenstein's *Journal of the First Voyage of Vasco da Gama* (1898): [transcription](https://www.gutenberg.org/ebooks/46440), [scan](https://archive.org/details/ajournalfirstvo00ravegoog). An early Europe–India source; separate the narrative from appendices and commentary. |
+| English/British East India Company | Markham's [*Voyages of Sir James Lancaster* (1877)](https://archive.org/details/voyagesofsirjame00markrich) covers the 1591 and 1601–1603 expeditions. Later leads: [IOR/L/MAR/B](https://searcharchives.bl.uk/catalog/036-001104527) and the [QDL finding aid](https://qdl.qa/en/finding-aid-iorlmar-marine-department-records-1600-c-1879). QDL digitizes a selected subset. |
+| Portuguese and Spanish voyages | NOVA's [Carreira da Índia captain lists](https://eve.fcsh.unl.pt/index.php/pt/listagens/carreira-da-india-capitaes-e-capitaes-mores), [PARES ship registers](https://pares.cultura.gob.es/ParesBusquedas20/catalogo/description/105958/imprimir), and the [New Spain Fleets project](https://wp.lancs.ac.uk/newspainfleets/?page_id=643&lang=en) supply candidates and archival leads. These are not verified complete downloadable voyage tables. Manila–Acapulco needs a separate source survey. |
+| French company voyages | Mémoire des hommes [outfittings](https://www.memoiredeshommes.defense.gouv.fr/territoires-expeditions/activites-commerciales/compagnies-des-indes/armements-des-navires) and [crew/passenger records](https://www.memoiredeshommes.defense.gouv.fr/actualites-culturelles-2/actualites-archivees/actualites-archivees-2018/compagnie-des-indes--de-nouvelles-donnees-en-ligne), including Lorient/Port-Louis rolls, 1719–1790. Check retrieval facilities; “armement” concerns outfitting a voyage. |
+| Commercial movements and vessel attributes | [TNA port books, 1565–1799](https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/merchant-trade-records-port-books-1565-1799/) cover ships, masters, merchants, goods, and duties, with gaps. Dates may be duty-payment dates and destinations merely declared. The [merchant-ship guide](https://www.nationalarchives.gov.uk/help-with-your-research/research-guides/registration-merchant-ships/) points to Lloyd's Register and Lloyd's List. Register entries describe vessels, not proof of voyages. |
+| Captured merchant ships | [Prize Papers](https://www.nationalarchives.gov.uk/professional-guidance-and-services/our-research-and-academic-collaboration/our-research-projects/collections-and-archives-research/the-prize-papers/), 1652–1815, and the [Dutch subset](https://prizepapers.huygens.knaw.nl/about): journals, cargo lists, accounts, and interrogations. Coverage is shaped by wartime seizure and digitization selection. |
+| Asian networks and non-European operators | ANRI's [Batavia Daily Journals](https://sejarah-nusantara.anri.go.id/daily_journals_volumes/), [marginalia](https://sejarah-nusantara.anri.go.id/marginalia/), and [ship index](https://sejarah-nusantara.anri.go.id/marginalia_ships/?first_letter=T) provide regional leads but incompletely register private traffic. Okinawa's [Rekidai Hōan introduction](https://www.pref.okinawa.jp/bunkakoryu/bunkageijutsu/1009556/1009653/1009658/1009665.html) introduces Ryukyuan diplomatic/trading documents. Language expertise and document-level reading are needed. |

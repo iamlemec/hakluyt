@@ -1,6 +1,6 @@
 # Voyages table
 
-Proposed schema for the single SQLite table `voyages`, following [DATA.md](/home/doug/mlai/hackluyt/docs/DATA.md). Each row normally describes one vessel's voyage. Most columns contain free text, and a row should be understandable on its own.
+The SQLite table `voyages` stores one vessel's voyage or documented passage per row, with a fleet exception below. [DATA.md](/home/doug/mlai/hackluyt/docs/DATA.md) defines collection scope. Most columns are text; names and other modest duplication are intentional.
 
 | Name | Type | Description |
 | --- | --- | --- |
@@ -37,12 +37,10 @@ Proposed schema for the single SQLite table `voyages`, following [DATA.md](/home
 
 Required fields are `id`, `title`, `record_scope`, and `references`. All other fields may be `NULL`. Use `NULL` for missing information rather than empty strings or placeholder values; explain meaningful uncertainty, illegibility, or disagreement in text. Zero means a documented zero. All text columns may contain multiple lines.
 
-**Dates.** Use `YYYY-MM-DD`, `YYYY-MM`, or `YYYY` when appropriate. Allow forms such as `c. 1610`, `spring 1610`, `before 1610-05`, or `1610 or 1611`. Preserve calendar qualifications in the value or notes. Beginning and end remain separate values; port-call dates are optional narrative details. Do not supply missing precision or assume that these strings can be sorted chronologically.
+**Dates.** Use `YYYY-MM-DD`, `YYYY-MM`, or `YYYY` when supported; otherwise use text such as `c. 1610`, `spring 1610`, `before 1610-05`, or `1610 or 1611`. Preserve calendar qualifications and avoid invented precision. Publication, accounting, and duty-payment dates are not automatically voyage dates. These strings cannot be assumed to sort chronologically.
 
 **Routes.** Record known calls without filling gaps with a presumed sailing itinerary. Explain uncertain order or tentative calls in `notes`. Intended destinations that were not visited belong in `purpose` or `notes`. A voyage ending at sea can have an `end_date` and `outcome` without a final port in `route`.
 
-**References.** Use ordinary citations with page/folio numbers, editions, and dataset record IDs or stable URLs as applicable. Number sources within the row if useful, and connect them to facts in the fields or notes: `Dates and captain: [1]; cargo: [2], pp. 41–43`. One citation can support the whole row. Imported source IDs belong here; `id` is our own identifier. In SQL, quote the column name as `"references"`.
+**References.** Cite book editions/pages, archival shelfmarks/folios, or dataset releases/record IDs and stable URLs. Connect citations to facts when needed: `Dates and captain: [1]; cargo: [2], pp. 41–43`. One citation can support the whole row. Explain conflicting evidence and imported estimates in prose; retellings are not independent corroboration. Source IDs belong here, separate from our `id`. In SQL, quote `"references"`.
 
-**Multiple ships and changing details.** Repeat an expedition name across vessel rows when helpful. Use a fleet row only when the account cannot reasonably be separated into individual voyages, and avoid counting both a collective row and its replacement vessel rows. Attribute differing names, sizes, captains, or outcomes to the relevant ships within a fleet row's text. Describe changes during a voyage in the relevant field. Repeated names across rows are expected.
-
-The initial schema has no foreign keys or auxiliary search tables. Indices for ports, years, names, or other searches can be derived later from these records. Scope remains as agreed: no hard tonnage limit, and purely military voyages and patrols excluded for now. Initial acquisition prioritizes early intercontinental exploration and destination-based trade; whaling and sealing are deferred. Failed or interrupted attempts remain eligible, with intended destinations in `purpose` or `notes` and only actual calls in `route`.
+**Counting records.** A voyage ends at return, arrival elsewhere, loss, abandonment, or another documented endpoint. Preserve a source's outward/homeward passages when useful and explain their relationship. Several accounts can enrich one row. Use a fleet row when individual ship histories cannot be separated, attributing differing details in its text. Avoid counting that row alongside its replacement vessel rows. Port calls, cargo entries, and incidents are not separate voyages.

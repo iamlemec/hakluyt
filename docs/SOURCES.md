@@ -1,58 +1,75 @@
-# Working with source texts
+# Source text tools
 
-Run `python -m hackluyt.sources` from the repository, or install the package to get `voyage-sources`. This is a small set of file-processing commands; the voyage database keeps its existing schema and CLI. The first acquisition priority is early long-distance, destination-based voyages, particularly Europe–Asia trade and exploration. Whaling can wait.
+Run `python -m hackluyt.sources` from the repository, or use the installed
+`voyage-sources` alias. These commands prepare and inspect files. For the API
+worker workflow, see [INGESTION.md](/home/doug/mlai/hackluyt/docs/INGESTION.md).
 
 ## Dependencies
 
-The Python code uses only the standard library. External programs do the document work:
+Python uses the standard library. External tools are needed for conversion:
 
-| Command | External requirements |
+| Command | Requirements |
 | --- | --- |
 | `pdf` | Poppler: `pdfinfo`, `pdftotext` |
-| `ocr` for PDF | Poppler: `pdfinfo`, `pdftoppm`; Tesseract plus the selected language data |
-| `ocr` for image | Tesseract plus the selected language data |
+| `ocr` for PDF | Poppler: `pdfinfo`, `pdftoppm`; Tesseract and selected language data |
+| `ocr` for image | Tesseract and selected language data |
 | `search`, `read`, `packet` | None |
-| `agent` | An installed, authenticated/configured Codex CLI |
+| `agent` | Installed, authenticated Codex CLI |
+
+`python -m hackluyt.sources doctor` reports executable paths and installed OCR
+languages; it does not verify Codex authentication. Package examples:
 
 ```sh
-python -m hackluyt.sources doctor
+# Arch Linux
+sudo pacman -S poppler tesseract tesseract-data-eng
+# Debian/Ubuntu
+sudo apt install poppler-utils tesseract-ocr tesseract-ocr-eng
 ```
 
-`doctor` reports executable paths (null means missing) and installed OCR languages when Tesseract is available. It does not check Codex authentication. Install system packages as needed. On Arch Linux: `sudo pacman -S poppler tesseract tesseract-data-eng`. On Debian/Ubuntu: `sudo apt install poppler-utils tesseract-ocr tesseract-ocr-eng`. Other languages need their corresponding packages.
+## Extract text
 
-## Extract once, inspect, then search
-
-Prefer an existing transcription or a PDF's embedded text before OCR. All examples below use placeholder input paths. Working files can live wherever convenient; nothing requires a source registry or manifest.
+Prefer a transcription or embedded PDF text before OCR. Example input paths below
+are placeholders.
 
 ```sh
 python -m hackluyt.sources pdf /path/to/book.pdf -o /tmp/book.txt
 python -m hackluyt.sources pdf /path/to/book.pdf --pages 12-24 --layout -o /tmp/tables.txt
-python -m hackluyt.sources ocr /path/to/scanned-book.pdf --pages 12-24 --language eng --dpi 300 -o /tmp/scan.txt
+python -m hackluyt.sources ocr /path/to/scan.pdf --pages 12-24 --language eng -o /tmp/scan.txt
 python -m hackluyt.sources ocr /path/to/page.png --language por -o /tmp/page.txt
 ```
 
-`--pages` is a single physical page number or inclusive range, starting at 1. Omit it to process the entire PDF. PDF outputs contain markers such as `=== Page 12 ===`, even when extraction starts partway through the book. These are **physical PDF page numbers**, not printed page or folio numbers. Blank pages are retained and reported in the command summary. Image OCR numbers images/frames from 1. For image input, page selection is not supported.
+`--pages` selects inclusive physical PDF pages starting at 1; omit it for the
+whole PDF. Output is UTF-8 with `=== Page N ===` markers, including blank pages.
+These are **physical pages, not printed page numbers**. Image OCR numbers
+images/frames from 1 and does not support page selection.
 
-The output is ordinary UTF-8 text. `--layout` preserves spacing that can help with tables; normal extraction is usually easier to read as prose. OCR renders PDF pages one at a time and removes its temporary images. `--psm` selects a Tesseract segmentation mode, with 3 (automatic) as the default; 6 can help with a single uniform text block. Multilingual OCR uses codes such as `--language eng+por`. See the [Tesseract command-line guide](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html).
+`--layout` preserves spacing for tables. OCR defaults to 300 DPI and Tesseract
+segmentation mode 3; `--dpi` and `--psm` override them. Combine installed languages
+with codes such as `eng+por`. Check doubtful names, dates, and amounts against the
+scan. OCR does not reliably recognize handwriting or create a searchable PDF.
+[Tesseract options](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html).
 
-OCR is a reading aid. Check names, dates, amounts, marginal notes, and doubtful passages against the scan. An existing but poor PDF text layer can also need OCR. This command does not recognize handwriting reliably, repair layouts, or create a searchable PDF.
+## Search and read
 
 ```sh
 python -m hackluyt.sources search /tmp/book.txt "Bantam" --context 3 --limit 10
 python -m hackluyt.sources search /tmp/book.txt 'Bantam|Banten' --regex --pages 12-24
-python -m hackluyt.sources read /tmp/book.txt --pages 15-17
-python -m hackluyt.sources read /path/to/transcription.txt --lines 100-180
+python -m hackluyt.sources read /tmp/book.txt --lines 100-180
 ```
 
-Search is literal and Unicode case-insensitive by default; use `--regex` or `--case-sensitive` when useful. Each match is a line, with its text-file line number, physical page when marked, and nearby lines. Matches do not cross line breaks; try shorter terms or spelling variants where OCR or hyphenation interferes. `--limit` defaults to 20 matching lines, and `truncated` indicates more matches. Use `--pages` or `--lines` to narrow the search.
+Search is literal and case-insensitive by default. `--regex` and `--case-sensitive`
+change matching; `--pages` or `--lines` narrows the range. Matches stay within
+individual lines, so try shorter terms or spelling variants for broken words.
+Results include source lines, context, and a `truncated` flag. Defaults are 20
+matching lines for search and 200 lines for read; adjust `--limit` as needed.
 
-`read` returns at most 200 lines by default and reports truncation; raise `--limit` or choose a smaller section. All line numbers refer to the actual working text file, including page-marker and blank lines. Plain transcriptions without our markers have null page values; use their printed headings or text-file line numbers as locators. Page selection requires our markers, not form feeds from other extraction tools. Editing the text can change line numbers; use the original book's citation and printed page/folio whenever verified.
+Line numbers include blank lines and page markers. Plain transcriptions have null
+page values; page selection requires the tool's markers. Editing working text
+changes line locators. Use verified printed pages/folios in citations when available.
 
-## Bounded agent work
+## Packets and the optional Codex launcher
 
-First use the contents, index, and search results to find a complete voyage account. Assign an account or a small related group to a worker, with enough surrounding text to understand its beginning and end. Arbitrary equal-sized chunks can split a voyage across workers. If an account is too long, use named sections with a little overlap and reconcile the repeated mentions afterward.
-
-Create a prompt containing the selected text, field names, citation, and extraction conventions:
+Select a complete account or related passage, keeping its citation:
 
 ```sh
 python -m hackluyt.sources packet /tmp/book.txt --pages 12-24 \
@@ -60,19 +77,24 @@ python -m hackluyt.sources packet /tmp/book.txt --pages 12-24 \
   -o /tmp/account-task.md
 ```
 
-Either `--pages` or `--lines` is required. The entire prompt must fit within 40,000 characters by default; oversized selections fail rather than silently losing text. `--max-chars` changes that ceiling. This is a character limit, not a tokenizer. The resulting Markdown file can be read by a sub-agent in the current conversation or passed to any suitable agent manually. It requests a JSON array of candidate voyage objects, without IDs, using ordinary citations and null/omitted unknowns.
+Either `--pages` or `--lines` is required. The prompt contains text, locators, and
+extraction instructions requesting a candidate JSON array. Its default ceiling is
+40,000 characters; oversized selections fail. `--max-chars` adjusts that limit.
 
-The optional launcher starts one independent `codex exec` process and waits for its final response:
+For an independent one-shot Codex run:
 
 ```sh
 python -m hackluyt.sources agent /tmp/account-task.md -o /tmp/candidates.json --dry-run
-python -m hackluyt.sources agent /tmp/account-task.md -o /tmp/candidates.json
 ```
 
-Run from the repository so its guidance is available. `--dry-run` shows the invocation and does not contact a model. A real run uses the configured Codex model/account, incurs its usual usage, requests the read-only shell sandbox, and runs with ephemeral session storage. The launcher supplies the prompt on stdin and saves the final response; progress goes to stderr. The response is saved verbatim: JSON is requested, but validity and historical accuracy still need review. See [Codex non-interactive mode](https://developers.openai.com/codex/noninteractive/).
-
-This launcher is separate from the parent conversation's native sub-agent tools. It has no queue, automatic subdivision, or database-import step. For parallel work, use distinct prompt/output files and separate workers. A coordinator should keep a short coverage list, reconcile accounts of the same voyage, and check the candidate rows against the cited text before using the existing database `create`/`set` commands. Search the catalogue for ship, captain, dates, and route before adding a row; a repeated ship name is not enough to decide identity. The database `create` command takes one JSON object, not the whole candidate array.
+Omitting `--dry-run` incurs the configured Codex account's usage. This runs
+`codex exec` with a read-only sandbox and ephemeral session, saving its final
+response verbatim. It has no continuation or import step. Use the API runner in
+[INGESTION.md](/home/doug/mlai/hackluyt/docs/INGESTION.md) for persistent workers.
 
 ## Output conventions
 
-The `hackluyt.sources` commands print JSON summaries or results to stdout. Extracted text, prompts, and agent responses go to the required `--output` file. Output is only saved after successful processing. Existing files require `--force`; input files cannot be used as outputs. Runtime errors are JSON on stderr with exit status 1; argparse usage errors use status 2. Tool diagnostics and progress also go to stderr. Interrupts return status 130. `doctor` and `agent --dry-run` are informational and do not establish that an OCR engine or model call works end to end. The separate `ingest` and `agents` commands are documented in [INGESTION.md](/home/doug/mlai/hackluyt/docs/INGESTION.md).
+Commands print JSON results to stdout and diagnostics to stderr. Text, packets,
+and responses go to `--output` files after successful processing. Existing files
+require `--force`; inputs cannot also be outputs. Dry runs and dependency probes
+do not establish that a conversion or model call will succeed.
