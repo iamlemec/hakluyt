@@ -1,13 +1,80 @@
 # Ingestion tools
 
-Launch a run with [prompts/ingest.md](../prompts/ingest.md),
-supplying the source, coverage, clean/resume choice, and source-specific rules.
-That prompt defines extraction, review, reconciliation, and logging. This page
-covers the CLI; [SOURCES.md](SOURCES.md) covers text
-preparation and [SCHEMA.md](SCHEMA.md) defines records.
+Launch a run with [ingest_unstructured.md](../prompts/ingest_unstructured.md) for
+narrative sources or [ingest_structured.md](../prompts/ingest_structured.md) for
+tabular datasets and exports. Supply the source, coverage, clean/resume choice,
+and source-specific rules. These prompts define extraction or mapping, review,
+reconciliation, backups, and logging. Each workflow uses one paid worker role:
+an extractor for unstructured text or an interpreter for structured records.
+The coordinating conversation checks results before import; neither workflow
+adds a separate independent-reviewer call. This page covers the CLI;
+[SOURCES.md](SOURCES.md) covers text preparation and [SCHEMA.md](SCHEMA.md)
+defines records.
+
+For the structured Dutch-Asiatic Shipping export, follow the
+[DAS CSV ingestion plan](../sources/das/INGESTION.md), including category consolidation,
+field mapping, LLM interpretation, and coordinator checks. Structured ingestion
+uses no separate independent-reviewer API call. The coordinator checks proposed
+changes, resolves concrete issues with the interpreter as needed, and imports
+accepted rows with the usual database checks and source backups.
 
 Run from the repository root. Python uses only the standard library. Installed
 aliases are `voyage-ingest` and `voyage-agents`; `python -m` needs no installation.
+
+## Source instructions and backups
+
+Every source ingestion keeps these two files under its `sources/SOURCE/` directory:
+
+- `prompt.md`: the source-specific assignment, input paths and citation, selected
+  coverage, interpretation/mapping rules, run mode and any model/cost limits.
+  Save it before processing. Preserve earlier instructions and append dated
+  amendments when the assignment changes; current launch instructions take
+  precedence. Do not record credentials. Label reconstructed historical
+  instructions as a retrospective summary, not the original launch text.
+- `ingest.sqlite`: only the source's accepted catalogue rows, using the existing
+  `voyages` schema and actual catalogue IDs. Include new rows and existing rows
+  enriched or supported by this source. Save their complete reconciled catalogue
+  values, including retained evidence from earlier sources, rather than trying to
+  split a voyage into source-specific fields. It is not a full catalogue snapshot.
+
+After an accepted import batch, use the source's recorded voyage IDs to refresh
+the backup. Include previously accepted IDs from this source as well as the new
+batch; do not replace the backup with just the latest batch or select membership
+by a loose ship-name/reference substring search. Refresh all included rows from
+the current catalogue, so older copies in this source backup do not undo later
+enrichment by other sources. Do not renumber rows or insert them with `create`.
+
+A short Python operation using `VoyageDB.initialize` and `set(id, full_row)` is
+sufficient. Build the refreshed backup at a temporary sibling path, compare its
+IDs and row values with the selected catalogue rows, close it, then replace the
+source's `ingest.sqlite`. Keep the previous backup intact until the replacement
+is verified. No new schema, backup service, or general-purpose export framework
+is needed. Record coverage, row count, refresh time and status in the source log;
+link the backup and note its refresh in `docs/LOGS.md` at completion.
+
+Catalogue writes and the backup are separate operations. If interrupted between
+them, reconcile saved catalogue IDs and finish the backup before declaring the
+batch complete; do not replay creates to fill a backup gap. A clean extraction
+run does not authorize resetting either database or discarding prior accepted
+rows. Explicitly resolve any removal or replacement of earlier accepted work.
+
+Use the existing SQLite/Python tools. If copying a whole live database, use
+`sqlite3.Connection.backup()` rather than a bare filesystem copy, which can miss
+committed data in a WAL file. A whole-database copy is suitable for the initial
+Hakluyt backup because the catalogue then contained only that source.
+
+For a future recovery, build a fresh temporary catalogue and restore full rows
+with their saved IDs, applying source backups in recorded refresh order so the
+latest saved version wins where IDs overlap. Inspect that result before replacing
+a damaged catalogue. Do not concatenate exports with newly allocated IDs or
+restore an old source snapshot over a healthy catalogue. These backups preserve
+the accepted source collections; catalogue edits made after their last refresh
+are not captured automatically.
+
+The user-created `sources/hakluyt/ingest.sqlite` contains the 133 Hakluyt records,
+IDs 1–133. Its voyage rows were verified on 11 December 2026 to match the current
+catalogue exactly. Sources are local under the existing `sources/` Git ignore
+rule; this backup convention does not upload them or provide off-machine storage.
 
 ## Account inventory
 
@@ -69,8 +136,10 @@ python -m hakluyt.agents status data/agent-sessions/example/group-extract.json
 ```
 
 Only `turn` without `--dry-run` calls the API. Continue the same session with a
-new prompt file containing only the follow-up. For reviewers, initialize with
-`prompts/review.md`, `docs/SCHEMA.md`, and key `hakluyt:review:v1`.
+new prompt file containing only the follow-up. The coordinator checks returned
+rows or changes against the source and sends concrete corrections to the same
+extractor or interpreter session. Neither ingestion workflow creates separate
+reviewer sessions or requires reviewer output files for acceptance.
 
 `init` fixes the model, instruction text, key, and settings; it refuses an existing
 session. Keep those saved values when resuming, including sessions created before

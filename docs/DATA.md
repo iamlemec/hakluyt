@@ -6,7 +6,9 @@ by company, route, port series, or source/date range. Completeness claims apply
 to those selections, not to every voyage that sailed.
 
 Record structure and conventions are in [SCHEMA.md](SCHEMA.md).
-Use [ingest.md](../prompts/ingest.md) to launch collection work;
+Use [ingest_unstructured.md](../prompts/ingest_unstructured.md) for narrative
+sources or [ingest_structured.md](../prompts/ingest_structured.md) for structured
+datasets to launch collection work;
 [LOGS.md](LOGS.md) records completed coverage.
 
 ## Scope
@@ -37,11 +39,14 @@ query needs them; detailed normalization and geographic tracking can wait.
 
 ## Acquisition order
 
-Hakluyt Volume XI is complete under the recorded selection rules. The next
-structured collection is provisionally **Dutch-Asiatic Shipping departures in
-1595–1620**. Then extend to other Hakluyt volumes, early East India accounts, and
-Portuguese and Spanish intercontinental sources. Expand one declared collection
-at a time, retaining its selection rules and unresolved cases in the log.
+Hakluyt Volume XI is complete under its recorded selection rules. The **entire
+supplied Dutch-Asiatic Shipping export** has now been reviewed: 8,172 accepted
+passages, 13 excluded voyage descriptions, four held for further evidence, and
+five unused placeholders. The [completion log](LOGS.md#das-remaining-collection)
+records the decisions and verified source backup. Next extend to other Hakluyt
+volumes, early East India accounts, and Portuguese
+and Spanish intercontinental sources. Expand one declared collection at a time,
+retaining its selection rules and unresolved cases in the log.
 
 The source survey below was made on **2 December 2026**. It found substantial
 specialized collections, but no single comprehensive global voyage database for

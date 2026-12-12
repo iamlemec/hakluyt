@@ -106,10 +106,14 @@ review, duplicate reconciliation, and writes through the existing database CLI.
 
 See [setup and commands](docs/INGESTION.md). To ingest a
 source in a new conversation, ask it to read and execute
-[prompts/ingest.md](prompts/ingest.md), specifying the
-source, coverage, and any source-specific instructions. Say whether to resume
-prior work or start a clean run. The prompt calibrates on a few groups before
-expanding to the selected collection.
+the [unstructured-source prompt](prompts/ingest_unstructured.md) for narrative
+accounts or the [structured-source prompt](prompts/ingest_structured.md) for
+tabular datasets and exports. Specify the source, coverage, and whether to resume
+prior work or start a clean run. Both workflows calibrate before expanding,
+save source-specific instructions in `sources/SOURCE/prompt.md`, and preserve
+each source's accepted rows with their catalogue IDs in
+`sources/SOURCE/ingest.sqlite` under the
+[source-backup convention](docs/INGESTION.md#source-instructions-and-backups).
 
 Completed source summaries, token usage, and estimated API costs are recorded in
 [docs/LOGS.md](docs/LOGS.md).
