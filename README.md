@@ -14,6 +14,7 @@ are required. Use `python -m hakluyt --help` for options.
 ```sh
 python -m hakluyt init
 python -m hakluyt search Lisbon --field route --limit 10
+python -m hakluyt search hakluyt_vol12 --field source_dirs --limit 10
 ```
 
 `init` creates missing directories and tables and preserves existing rows.

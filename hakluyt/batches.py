@@ -1,7 +1,7 @@
 """One packet, one interpreter session and one import per batch."""
 
 from collections import Counter
-from contextlib import closing
+from contextlib import closing, ExitStack
 import csv
 from datetime import datetime
 import json
@@ -10,7 +10,7 @@ import sqlite3
 import tempfile
 
 from . import agents
-from .db import DEFAULT_DB, TEXT_FIELDS, VoyageDB, _values
+from .db import DEFAULT_DB, TEXT_FIELDS, VoyageDB, _source_dirs, _values
 from .sources import _positive, _save
 
 
@@ -36,6 +36,7 @@ def _paths(run):
     _require(len(parts) == 2 and all(p not in ("", ".", "..") for p in parts),
              "use SOURCE/RUN, e.g. example/pilot")
     source, name = parts
+    _source_dirs([source])
     return (Path("sources", source, "candidates", name),
             Path("data/agent-sessions", source, name))
 
@@ -291,6 +292,7 @@ def _drafts(directory, session, config):
     rows, decisions = parse(json.loads(text), reply)
     for i, row in enumerate(rows, 1):
         values = _values(row)
+        values["source_dirs"] = directory.parents[2].name
         _require(values.get("title") and values.get("references"), f"draft {i} needs title and references")
         rows[i - 1] = values
     _write(directory / "rows.json", rows)
@@ -385,12 +387,16 @@ def _summary(directory, session, config):
     return summary
 
 
+def _backup_ids(catalogue, backup):
+    _require(not backup.samefile(catalogue), "source backup cannot be the catalogue")
+    with closing(sqlite3.connect(backup.resolve().as_uri() + "?mode=ro", uri=True)) as old:
+        return {row[0] for row in old.execute("SELECT id FROM voyages")}
+
+
 def _backup(catalogue, backup, ids):
     """Copy current full rows for this source only; publish after comparison."""
     if backup.exists():
-        _require(not backup.samefile(catalogue), "source backup cannot be the catalogue")
-        with closing(sqlite3.connect(backup.resolve().as_uri() + "?mode=ro", uri=True)) as old:
-            ids.update(row[0] for row in old.execute("SELECT id FROM voyages"))
+        ids.update(_backup_ids(catalogue, backup))
     with tempfile.TemporaryDirectory(dir=backup.parent) as tmp:
         candidate = VoyageDB.initialize(Path(tmp) / "ingest.sqlite")
         with closing(sqlite3.connect(candidate, uri=True)) as copy:
@@ -404,6 +410,33 @@ def _backup(catalogue, backup, ids):
             _require(actual == ids and mismatch.fetchone() is None, "backup verification failed")
         candidate.replace(backup)
     return {"rows": len(ids), "verified": datetime.now().astimezone().isoformat(timespec="seconds")}
+
+
+def link_sources(catalogue, sources):
+    """Add links from selected cumulative backups, then refresh those backups."""
+    links = {}
+    backups = {}
+    with ExitStack() as stack:
+        db = stack.enter_context(VoyageDB(catalogue))
+        for name in sorted(set(sources)):
+            _source_dirs([name])
+            path = Path("sources", name, "ingest.sqlite")
+            _require(path.is_file(), f"missing backup: {path}")
+            stack.enter_context(agents._locked(path))
+            for voyage_id in _backup_ids(db.path, path):
+                links.setdefault(voyage_id, []).append(name)
+            backups[name] = path
+        updated = 0
+        with db.transaction():
+            for voyage_id, names in links.items():
+                row = db.get(voyage_id)
+                _require(row is not None, f"backup ID {voyage_id} missing from catalogue")
+                dirs = _source_dirs((row["source_dirs"] or "").splitlines() + names)
+                if dirs != row["source_dirs"]:
+                    db.set(voyage_id, {"source_dirs": dirs})
+                    updated += 1
+        verified = {name: _backup(db.path, path, set()) for name, path in backups.items()}
+    return {"linked": len(links), "updated": updated, "backups": verified}
 
 
 def _import(db, rows, decisions, resolutions):
@@ -434,10 +467,11 @@ def _import(db, rows, decisions, resolutions):
             before.setdefault(existing["id"], existing)
             # Add new evidence without replacing earlier facts or clearing fields.
             changes = {k: v for k, v in row.items() if v and existing[k] is None}
-            citations = existing["references"].splitlines()
-            added = [line for line in row["references"].splitlines() if line and line not in citations]
-            if added:
-                changes["references"] = "\n".join(citations + added)
+            for field in ("references", "source_dirs"):
+                lines = (existing[field] or "").splitlines()
+                added = [line for line in row[field].splitlines() if line and line not in lines]
+                if added:
+                    changes[field] = "\n".join(lines + added)
             saved = db.set(existing["id"], changes) if changes else existing
         ids[i] = saved["id"]
     for entry in decisions.values():

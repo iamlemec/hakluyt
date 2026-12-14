@@ -40,10 +40,14 @@ ship-specific details and avoid counting a fleet alongside its replacements.
 | `ship_fate` | `TEXT` | Vessel's eventual fate and date |
 | `notes` | `TEXT` | Incidents, uncertain calls or order, conflicting accounts and estimates |
 | `references` | `TEXT` | Citations and source identifiers |
+| `source_dirs` | `TEXT` | Directory names under `sources/`, one per line, sorted and unique |
 
 Stored rows require `id`, `title`, `record_scope` and `references`. Text can span
 lines. Use `NULL` for missing values. Zero requires evidence. Keep roles and
 fleet versus vessel quantities distinct. Never fill gaps in a route.
+
+Omit `source_dirs` from drafts and mappings. Ingestion supplies the directory
+name for each source that contributes evidence, including supporting sources.
 
 Use `YYYY-MM-DD`, `YYYY-MM`, `YYYY` or qualified text such as `spring 1610`.
 Preserve calendars and competing readings. Check what a date measures before

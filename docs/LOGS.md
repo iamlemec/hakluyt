@@ -19,6 +19,12 @@ The first four runs used independent API review. Hakluyt XII–XIV used the
 and later summaries. Working files, sessions and backups are local and
 Git-ignored.
 
+**2026-12-14 · Source directories.** Matched [`source_dirs`](SCHEMA.md) by
+voyage ID across the five cumulative backups. All 8,528 voyages have links,
+8,507 to one directory and 21 to two. Refreshed and verified all 8,549 backup
+rows against the catalogue. All six databases passed integrity checks.
+Every ID and prior field value was preserved.
+
 ## Hakluyt Volume XI: Africa
 
 Richard Hakluyt, *The Principal Navigations*, ed. Edmund Goldsmid, vol. XI,

@@ -246,6 +246,9 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--accounts", type=Path, default=DEFAULT_ACCOUNTS)
     commands = parser.add_subparsers(dest="command", required=True)
     batches.add_commands(commands)
+    link = commands.add_parser("link-sources", help="Link existing backup IDs and refresh those backups.")
+    link.add_argument("sources", metavar="SOURCE", nargs="+")
+    link.add_argument("--db", type=Path, default=DEFAULT_DB)
     doctor = commands.add_parser("doctor", help="Check local source, database, and writable locations.")
     doctor.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     doctor.add_argument("--db", type=Path, default=DEFAULT_DB)
@@ -285,6 +288,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command in ("prepare", "batch", "accept", "progress"):
             result = batches.execute(args, narrative_targets)
+        elif args.command == "link-sources":
+            result = batches.link_sources(args.db, args.sources)
         elif args.command == "doctor":
             result = preflight(args.source, args.db)
         elif args.command == "init":

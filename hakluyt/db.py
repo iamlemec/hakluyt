@@ -12,7 +12,7 @@ TEXT_FIELDS = (
     "propulsion", "size", "ship_details", "flag", "home_port", "owner",
     "operator", "sponsor", "captain", "master", "other_people", "start_date",
     "end_date", "route", "purpose", "collection", "inclusion_note", "cargo",
-    "people_aboard", "outcome", "ship_fate", "notes", "references",
+    "people_aboard", "outcome", "ship_fate", "notes", "references", "source_dirs",
 )
 REQUIRED_FIELDS = ("title", "record_scope", "references")
 Voyage = dict[str, str | int | None]
@@ -42,6 +42,16 @@ def _validate_id(voyage_id: int) -> None:
         raise ValueError("id must be a positive 64-bit integer")
 
 
+def _source_dirs(names: Sequence[str]) -> str:
+    """Store unique directory names relative to sources/, one per line."""
+    names = sorted(set(names))
+    for name in names:
+        if (not name.strip() or name in (".", "..") or "/" in name or "\\" in name
+                or "\0" in name or name.splitlines() != [name]):
+            raise ValueError(f"invalid source directory name: {name!r}")
+    return "\n".join(names)
+
+
 def _values(data: Mapping, voyage_id: int | None = None) -> dict[str, str | None]:
     if not isinstance(data, Mapping):
         raise ValueError("record must be a JSON object / mapping of field names to values")
@@ -63,6 +73,8 @@ def _values(data: Mapping, voyage_id: int | None = None) -> dict[str, str | None
             raise ValueError(f"{name} must not be blank or null")
         if name == "record_scope" and value not in ("vessel", "fleet"):
             raise ValueError("record_scope must be 'vessel' or 'fleet'")
+        if name == "source_dirs" and value:
+            value = _source_dirs(value.splitlines())
         values[name] = value
     return values
 
@@ -79,6 +91,9 @@ class VoyageDB:
         try:
             with connection:
                 connection.execute(_create_sql())
+                columns = {row[1] for row in connection.execute("PRAGMA table_info(voyages)")}
+                if "source_dirs" not in columns:
+                    connection.execute("ALTER TABLE voyages ADD COLUMN source_dirs TEXT")
         finally:
             connection.close()
         return path
@@ -95,10 +110,10 @@ class VoyageDB:
             deterministic=True,
         )
         try:
-            self._connection.execute(
-                f"SELECT id, {', '.join(map(_column, TEXT_FIELDS))} FROM voyages LIMIT 0"
-            )
-        except sqlite3.Error:
+            columns = {row[1] for row in self._connection.execute("PRAGMA table_info(voyages)")}
+            if not {"id", *TEXT_FIELDS} <= columns:
+                raise ValueError("missing voyage columns; run init first")
+        except (sqlite3.Error, ValueError):
             self.close()
             raise
 

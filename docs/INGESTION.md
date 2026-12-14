@@ -110,7 +110,8 @@ one-based draft numbers in `rows.json`. Unflagged drafts default to new.
 ```
 
 `id` links to an existing voyage. `same_as` links to an earlier accepted draft.
-Both fill empty fields and add citations, preserving existing values. Excluded
+Both fill empty fields and add citations, preserving existing values. Each
+accepted voyage gains the `SOURCE` name in `source_dirs` once. Excluded
 and held entries stay outside the catalogue. The CLI writes accepted rows
 together and saves decisions, linked IDs and backup status in `accepted.json`.
 
@@ -155,6 +156,12 @@ are local and Git-ignored.
 order, newest last. Inspect before replacing a damaged catalogue. Changes since
 the last refresh need separate recovery. For a whole live database copy use
 `sqlite3.Connection.backup()` to include committed WAL changes.
+
+For a catalogue predating `source_dirs`, run `python -m hakluyt init` to add
+the column. Then run `python -m hakluyt.ingest link-sources SOURCE [SOURCE ...]`
+with the names of the matching source directories. This adds links by voyage ID
+and refreshes the listed backups from the catalogue. Use only backups belonging
+to that catalogue.
 
 ### Offsite backups
 
