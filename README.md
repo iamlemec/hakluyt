@@ -2,7 +2,7 @@
 
 Hakluyt catalogues Age of Sail voyages departing in 1450–1850, starting with
 early intercontinental exploration and trade. The [collection log](docs/LOGS.md)
-covers Hakluyt's *Principal Navigations*, vol. XI, and Dutch-Asiatic Shipping.
+covers Hakluyt's *Principal Navigations*, vols. XI–XIV, and Dutch-Asiatic Shipping.
 
 See [scope and next sources](docs/DATA.md) and the [voyages table](docs/SCHEMA.md).
 

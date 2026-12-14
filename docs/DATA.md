@@ -19,7 +19,7 @@
 ## Acquisition order
 
 Prioritize intercontinental exploration and trade from the 1400s through the
-early 1600s. [Hakluyt XI and the supplied DAS export](LOGS.md) are reviewed.
+early 1600s. [Hakluyt XI–XIV and the supplied DAS export](LOGS.md) are reviewed.
 Next, take one collection at a time from other Hakluyt volumes, early East
 India accounts and Portuguese or Spanish sources.
 

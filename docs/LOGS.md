@@ -1,6 +1,6 @@
 # Source extraction logs
 
-The catalogue holds **8,305 records**. Counts include documented passages and
+The catalogue holds **8,528 records**. Counts include documented passages and
 fleet records. One hull or round voyage can appear more than once.
 
 | Run | Completed | Added | Catalogue IDs | Tokens | Est. API cost |
@@ -9,12 +9,15 @@ fleet records. One hull or round voyage can appear more than once.
 | [DAS outward, 1595–1620](#das-outward-departures-15951620) | 2026-12-11 | 269 | 134–402 | 676,247 | $2.30 |
 | [DAS homeward, 1595–1620](#das-homeward-departures-15951620) | 2026-12-11 | 141 | 403–543 | 284,697 | $0.86 |
 | [DAS remainder](#das-remaining-collection) | 2026-12-12 | 7,762 | 544–8305 | 23,540,220 | $54.90 |
-| **[Total](#api-usage)** | | **8,305** | | **26,448,447** | **$62.18** |
+| [Hakluyt XII](#hakluyt-volume-xii-america-part-i) | 2026-12-14 | 65 | 8306–8370 | 341,658 | $1.38 |
+| [Hakluyt XIII](#hakluyt-volume-xiii-america-part-ii) | 2026-12-14 | 79 | 8371–8449 | 553,056 | $1.80 |
+| [Hakluyt XIV](#hakluyt-volume-xiv-america-part-iii) | 2026-12-14 | 79 | 8450–8528 | 461,598 | $1.69 |
+| **[Total](#api-usage)** | | **8,528** | | **27,804,759** | **$67.06** |
 
-These runs used independent API review and coordinator reconciliation.
-The [current workflow](INGESTION.md#batch-context) gives the coordinator
-the pilot and later summaries. Working files, sessions and backups are local
-and Git-ignored.
+The first four runs used independent API review. Hakluyt XII–XIV used the
+[current workflow](INGESTION.md#batch-context) with direct pilot review
+and later summaries. Working files, sessions and backups are local and
+Git-ignored.
 
 ## Hakluyt Volume XI: Africa
 
@@ -171,13 +174,180 @@ unchanged earlier rows and SQLite integrity. The Hakluyt backup was unchanged.
 [Sessions](../data/agent-sessions/das/remaining/) ·
 [Usage](../sources/das/candidates/remaining/api-usage.json)
 
+## Hakluyt Volume XII: America, Part I
+
+Richard Hakluyt, *The Principal Navigations*, ed. Edmund Goldsmid, vol. XII,
+*America, Part I* (Edinburgh, 1889), [Gutenberg 13605](https://www.gutenberg.org/ebooks/13605).
+The [microfilm](https://archive.org/details/cihm_33128) confirms the Davis
+pilot on printed pp. 224–234, including 19 people on Mooneshine. Later page
+ranges use text alignment. Working lines identify the excerpts.
+
+**65 new records** (58 vessel, 7 fleet), IDs 8306–8370. All 19 batches
+finished in one interpreter call each. The pilot added Sunneshine and
+Mooneshine (8306–8307) for about $0.044. Later batches each covered three
+targets. All substantive lines 83–14165 and footnotes 1–104 at 14294–14679
+were covered once, including the dedication, unlisted accounts and appendices.
+The Act appears as a second XXI in the contents and as XXXI in the inventory.
+
+Of 55 targets, 20 added records, 19 supplied supporting evidence, 13 were
+excluded and three combined accepted passages with holds. Of 114 drafts,
+44 linked to existing IDs and five were held. No targets remain unfinished.
+
+- Davis's retrospective gives 19 September for the 1585 return, Ianes
+  30 September. Morgan dates his departure to 1586 despite 1587 in the contents.
+- Frobisher's 1578 muster yielded 15 vessels. Wiars's account supports
+  Emmanuel of Bridgewater (8331), distinct from Emmanuel of Exceter (8328).
+- XV.a adds evidence to Guinea IDs 5 and 16. The 1554 match rests on year,
+  destination and sequence. The account names no ships for that expedition.
+- Haies's heading gives 1583 and the departure paragraph prints 1585.
+  Haies and Clarke report 14 and 16 escaping Delight respectively. Both
+  accounts remain attached to the boat (8343). The onward carrier is 8346.
+- The earlier Cabot discovery (8353) retains the 1496 and 1497 readings.
+  The May 1498 lead ship and its unnamed consorts have separate records
+  (8354–8355). The undated mutiny episode remains provisionally linked to 8353.
+
+**Holds.** The seized fish carrier in XXXV.c lacks a clear trade or exploration
+purpose. X.b and X.add leave Saluaterra's purpose, Vrdaneta's alleged transit
+and the specific Cabot and Frobisher departures unresolved.
+
+Every import verified the cumulative backup. After reconciling additional
+calls and conflicting evidence, the [XII backup](../sources/hakluyt_vol12/ingest.sqlite)
+matched all 67 linked rows and the [XI backup](../sources/hakluyt_vol11/ingest.sqlite)
+matched all 133 rows at 12:08:13 CST on 14 December. Only IDs 5 and 16 changed
+among the earlier 8,305 rows.
+
+[Assignment](../sources/hakluyt_vol12/prompt.md) ·
+[Inventory](../sources/hakluyt_vol12/accounts.json) ·
+[Batches](../sources/hakluyt_vol12/candidates/america/) ·
+[Sessions](../data/agent-sessions/hakluyt_vol12/america/) ·
+[Reconciliation](../sources/hakluyt_vol12/candidates/america/reconciliation.json) ·
+[Verification](../sources/hakluyt_vol12/candidates/america/verification.json)
+
+## Hakluyt Volume XIII, America, Part II
+
+Richard Hakluyt, *The Principal Navigations*, ed. Edmund Goldsmid, vol. XIII,
+*America, Part II* (Edinburgh, 1889), [Gutenberg 25645](https://www.gutenberg.org/ebooks/25645).
+The [microfilm](https://archive.org/details/cihm_33129) confirms the
+Amadas and Barlowe pilot (XXIV) on printed pp. 282–293. Later page ranges
+use text alignment. The Part I and II sources and sessions use the volume names
+`hakluyt_vol12` and `hakluyt_vol13`.
+
+**79 new records** (55 vessel, 24 fleet), IDs 8371–8449. The 38 numbered
+sections cover both internal divisions from Peckham’s continuation through
+chapter XXIV of Soto. All substantive lines 219–22453 and all 647 marginal
+notes and 127 footnotes at 22463–23642 were assigned once. Each batch
+received its own keyed notes. The pilot cost about $0.036. Each of the
+next 22 batches covered three targets.
+
+All 67 targets were reviewed. Of these, 29 were included, 19 supplied support,
+15 were excluded and four remain uncertain. Two uncertain entries also
+have accepted links. Of 126 drafts, 44 linked to existing records and three
+were held. Exclusions include proposals, dedicated hunts, subsistence
+descriptions, piracy and inland travel. No batches remain unfinished.
+
+### Reconciliation
+
+- The 13 earlier records updated were 20, 62, 8315, 8318, 8321, 8336,
+  8347, 8353, 8360, 8361, 8363, 8369 and 8370. Earlier citations remain.
+  The Tripoly capture (20) is a probable match despite conflicting years.
+  Laudonnière adds the 1565 Florida call to Hawkins’s fleet (62).
+- Part I’s Verrazzano and Cartier entries now identify Dolphin (8369)
+  and Cartier’s two ships in 1534 (8370). The first Corte-Real search
+  (8360) remains a provisional match. The June 1543 river party belongs
+  with Roberval’s expedition (8400).
+- The introduction to XXII gives 17 April for the 1584 Virginia sailing.
+  XXIV gives 27 April from western England (8371). The two accounts of
+  the Jersey charter (8408) disagree on both date and tonnage.
+
+**Holds.** XVIII leaves the voyages of Noël’s sons uncertain.
+XXIX.a cannot distinguish the 1586 relief voyages. The Mary Martin loss
+in XXII.a may overlap Maria Martin (32). XXXV.j gives no qualifying
+purpose for Gourgues’s earlier departure from Africa.
+
+Each import verified the [XIII backup](../sources/hakluyt_vol13/ingest.sqlite).
+After reconciliation on 14 December at 12:34:57 CST, its 92 linked rows,
+all 67 in [XII](../sources/hakluyt_vol12/ingest.sqlite) and all 133 in
+[XI](../sources/hakluyt_vol11/ingest.sqlite) matched the catalogue. The
+unchanged DAS backup also matched. All SQLite integrity checks passed.
+
+[Assignment](../sources/hakluyt_vol13/prompt.md) ·
+[Inventory](../sources/hakluyt_vol13/accounts.json) ·
+[Batches](../sources/hakluyt_vol13/candidates/america/) ·
+[Sessions](../data/agent-sessions/hakluyt_vol13/america/) ·
+[Reconciliation](../sources/hakluyt_vol13/candidates/america/reconciliation.json) ·
+[Verification](../sources/hakluyt_vol13/candidates/america/verification.json)
+
+## Hakluyt Volume XIV, America, Part III
+
+Richard Hakluyt, *The Principal Navigations*, ed. Edmund Goldsmid, vol. XIV,
+*America, Part III* (Edinburgh, 1890), [Gutenberg 40803](https://www.gutenberg.org/ebooks/40803).
+The [microfilm](https://archive.org/details/cihm_33130) confirms the
+Minion pilot on printed pp. 258–263, PDF pages 265–270. The
+[HTML text](https://www.gutenberg.org/files/40803/40803-h/40803-h.htm)
+supplied page markers for later accounts. Cite working lines for details.
+
+**79 new records** (63 vessel, 16 fleet), IDs 8450–8528.
+Coverage includes the continuation of Part II from Soto ch. XXV, the
+complete internal Part III and the break in Ralegh’s Guiana narrative at
+printed p. 469. All substantive lines 331–17920 were assigned once,
+including 535 sidenotes, 55 footnotes and texts missing from the added
+contents. The Spanish and English accounts of New Mexico went together.
+
+Of 52 targets, 23 were included, 12 supplied support, 13 were excluded
+and four remain uncertain. Of 96 drafts, 14 linked to existing records
+and three were held. All 18 batches finished. One follow-up in the pilot
+preserved the conflicting drowning dates for Nicholas Gale. The two pilot
+calls cost about $0.043. Later batches each covered three targets. A second
+follow-up corrected missing links in the Guiana batch before import.
+
+### Reconciliation
+
+- Six earlier records gained evidence. In XI, Edward Bonaduenture (77)
+  sailed away without Lancaster. XIV describes a wreck at Mona. The fate
+  remains unresolved. The Trinidad report in Guiana is a provisional
+  match to the same ship. Cabot (8356) retains the River Plate dates of 1526
+  and 1527 with attribution. Gualle’s Pacific passages (8364–8365) now
+  identify Cabite and the return to Acapulco.
+- Drake’s circumnavigation (8423) gained the Nova Albion episode. Philips
+  and Hortop distinguish six ships in Hawkins’s 1567–68 expedition.
+  The previous fleet ID (8424) now identifies Jesus of Lübeck and retains
+  the earlier Rio de Hacha testimony. Five other vessels have separate
+  records. The prisoners’ passage with Luçon (8490) is a provisional match.
+- Moscoso’s seven brigantines (8498) carried the survivors of Soto’s
+  expedition to New Spain. Ulloa’s three vessels (8505–8507) have
+  separate histories. Santa Agueda’s homeward dispatch is 8508. The
+  Guiana narrative distinguishes two intercepted Arwaca trading passages
+  to Margarita (8527–8528).
+
+**Holds.** Reniger and Borey’s customary trade may not identify a single
+1540 passage. Coronado’s sighting cannot be tied securely to the viceroy’s
+ships. Cano dates a dispatch to New Spain but leaves the frigate’s
+qualifying purpose unclear. Guiana.b includes accepted passages and
+two holds. Neither Orellana’s later invasion fleet nor the camp-master’s
+dispatch to Spain has a clear trade or exploration purpose. Exclusions
+include sailing instructions, overland journeys and military operations.
+
+Each import verified the [XIV backup](../sources/hakluyt_vol14/ingest.sqlite).
+After reconciliation on 14 December at 12:56:36 CST, all 85 linked
+records matched the catalogue. Refreshed backups for XI, XII and XIII
+matched all 133, 67 and 92 rows respectively. The unchanged DAS backup also
+matched. All SQLite integrity checks passed.
+
+[Assignment](../sources/hakluyt_vol14/prompt.md) ·
+[Inventory](../sources/hakluyt_vol14/accounts.json) ·
+[Batches](../sources/hakluyt_vol14/candidates/america/) ·
+[Sessions](../data/agent-sessions/hakluyt_vol14/america/) ·
+[Reconciliation](../sources/hakluyt_vol14/candidates/america/reconciliation.json) ·
+[Verification](../sources/hakluyt_vol14/candidates/america/verification.json)
+
 ## API usage
 
-All four runs used `gpt-6.2-sol`, Standard service, medium reasoning and a
-30-minute cache, with up to two extractors or interpreters and one reviewer.
+All seven runs used `gpt-6.2-sol`, Standard service, medium reasoning and a
+30-minute cache, with up to two extractors or interpreters at a time.
 [Rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol) checked
-3 December 2026 for Hakluyt and 11 December for DAS were $2 per million ordinary
-input tokens, $0.10 for cached reads, $2.50 for writes and $10 for output.
+3 December 2026 for Hakluyt XI, 11 December for DAS and 14 December for XII–XIV
+were $2 per million ordinary input tokens, $0.10 for cached reads, $2.50 for
+writes and $10 for output.
 
 | Run | Sessions | Completed calls | Input | Cached reads | Writes | Ordinary | Output | Reasoning |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -185,23 +355,32 @@ input tokens, $0.10 for cached reads, $2.50 for writes and $10 for output.
 | DAS outward | 46 | 48 | 558,273 | 115,629 | 442,500 | 144 | 117,974 | 21,538 |
 | DAS homeward | 18 | 19 | 249,989 | 47,080 | 202,852 | 57 | 34,708 | 7,100 |
 | DAS remainder | 1,184 | 1,480 | 21,673,987 | 7,477,892 | 14,191,655 | 4,440 | 1,866,233 | 274,781 |
+| Hakluyt XII | 19 | 19 | 271,206 | 0 | 271,149 | 57 | 70,452 | 17,498 |
+| Hakluyt XIII | 23 | 25 | 476,702 | 66,386 | 410,241 | 75 | 76,354 | 22,438 |
+| Hakluyt XIV | 18 | 20 | 378,456 | 34,415 | 343,981 | 60 | 83,142 | 27,343 |
 
 Input includes cache reads and writes. Output includes reasoning. The breakdown
-below includes follow-ups. Aggregate request times were 57.2, 23.0, 6.7 and
-365.7 minutes respectively, with concurrent calls counted separately.
+below includes follow-ups. Aggregate request times were 57.2, 23.0, 6.7,
+365.7, 20.4, 20.6 and 23.0 minutes respectively. Concurrent calls count separately.
 
 | Run and role | Sessions | Calls | Input | Cached reads | Writes | Output | Est. cost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Hakluyt extraction | 31 | 77 | 1,049,204 | 629,023 | 419,950 | 154,069 | $2.65 |
-| Hakluyt review | 31 | 49 | 694,465 | 315,853 | 378,465 | 49,545 | $1.47 |
+| Hakluyt XI extraction | 31 | 77 | 1,049,204 | 629,023 | 419,950 | 154,069 | $2.65 |
+| Hakluyt XI review | 31 | 49 | 694,465 | 315,853 | 378,465 | 49,545 | $1.47 |
 | Outward interpretation | 23 | 23 | 256,252 | 49,791 | 206,392 | 96,709 | $1.49 |
 | Outward review | 23 | 25 | 302,021 | 65,838 | 236,108 | 21,265 | $0.81 |
 | Homeward interpretation | 9 | 9 | 118,458 | 20,224 | 98,207 | 30,799 | $0.56 |
 | Homeward review | 9 | 10 | 131,531 | 26,856 | 104,645 | 3,909 | $0.30 |
 | Remainder interpretation | 592 | 739 | 11,637,573 | 3,887,992 | 7,747,364 | 1,714,168 | $36.90 |
 | Remainder review | 592 | 741 | 10,036,414 | 3,589,900 | 6,444,291 | 152,065 | $17.99 |
+| Hakluyt XII extraction | 19 | 19 | 271,206 | 0 | 271,149 | 70,452 | $1.38 |
+| Hakluyt XIII extraction | 23 | 25 | 476,702 | 66,386 | 410,241 | 76,354 | $1.80 |
+| Hakluyt XIV extraction | 18 | 20 | 378,456 | 34,415 | 343,981 | 83,142 | $1.69 |
 
-The total rounds after summing unrounded costs. Coordinator chat, retrieval
-and any charge for one [lost B030-G13 request](../sources/das/candidates/remaining/transport-events.json)
-are excluded. Its usage is unknown. A single retry succeeded after checks
-confirmed no saved turns or writes.
+The total rounds after summing unrounded costs. It excludes coordinator chat,
+retrieval and any charges for [DAS B030-G13](../sources/das/candidates/remaining/transport-events.json)
+and [XIII batches 20 and 21](../sources/hakluyt_vol13/candidates/america/transport-events.json)
+whose initial requests were interrupted. Their usage is unknown. Each
+retry succeeded after checks confirmed no saved turns or imports. XIII
+includes two follow-ups for Roberval’s continuation and Drake’s interview
+evidence.
