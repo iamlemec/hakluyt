@@ -1,7 +1,4 @@
-"""Small work-log and candidate helpers for ingesting Hakluyt Volume XI.
-
-These commands do not call a model or write voyage records to SQLite.
-"""
+"""Prepare and interpret voyage batches, review summaries and import accepted records."""
 
 import argparse
 from collections import Counter
@@ -13,6 +10,7 @@ import sqlite3
 import sys
 import tempfile
 
+from . import batches
 from .db import DEFAULT_DB, TEXT_FIELDS, _validate_id, _values
 from .sources import _range, _positive, _save, packet, text_lines
 
@@ -125,6 +123,28 @@ def _bounds(account: dict, count: int) -> tuple[int, int]:
     return first, last
 
 
+def narrative_targets(inventory: Path):
+    """Supply cited excerpts without the standalone packet's output instructions."""
+    data = _load(inventory)
+    if not data["reference"].strip():
+        raise ValueError("inventory needs a citation")
+    lines = text_lines(_source(inventory, data))
+
+    def entries():
+        for account in data["accounts"]:
+            if account.get("status") == "done":
+                continue
+            first, last = _bounds(account, len(lines))
+            excerpt = lines[first - 1:last]
+            if not any(line["text"].strip() for line in excerpt):
+                raise ValueError(f"section {account['section']} is empty")
+            yield {"section": account["section"], "title": account["title"],
+                   "first_line": first, "last_line": last, "first_page": excerpt[0]["page"],
+                   "text": "\n".join(line["text"] for line in excerpt)}
+
+    return data["reference"], entries()
+
+
 def make_packet(inventory: Path, sections: list[str], output: Path, max_chars: int) -> dict:
     if output.exists():
         raise ValueError(f"output already exists: {output}")
@@ -225,6 +245,7 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--accounts", type=Path, default=DEFAULT_ACCOUNTS)
     commands = parser.add_subparsers(dest="command", required=True)
+    batches.add_commands(commands)
     doctor = commands.add_parser("doctor", help="Check local source, database, and writable locations.")
     doctor.add_argument("--source", type=Path, default=DEFAULT_SOURCE)
     doctor.add_argument("--db", type=Path, default=DEFAULT_DB)
@@ -262,7 +283,9 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        if args.command == "doctor":
+        if args.command in ("prepare", "batch", "accept", "progress"):
+            result = batches.execute(args, narrative_targets)
+        elif args.command == "doctor":
             result = preflight(args.source, args.db)
         elif args.command == "init":
             result = initialize(args.source, args.accounts, reference=args.reference,
@@ -311,8 +334,8 @@ def main(argv: list[str] | None = None) -> int:
                 _save(args.accounts, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
                 result = account
         print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 1 if result.get("valid") is False or result.get("ready") is False else 0
-    except (OSError, ValueError, KeyError) as error:
+        return 1 if "error" in result or result.get("valid") is False or result.get("ready") is False else 0
+    except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
         print(json.dumps({"error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 1
 

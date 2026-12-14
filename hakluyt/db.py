@@ -1,6 +1,7 @@
 """The single-table SQLite store described in docs/SCHEMA.md."""
 
 from collections.abc import Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 import sqlite3
 
@@ -110,6 +111,16 @@ class VoyageDB:
     def close(self) -> None:
         self._connection.close()
 
+    @contextmanager
+    def transaction(self):
+        """Commit related creates and updates together, or roll back all of them."""
+        if self._connection.in_transaction:
+            yield
+            return
+        with self._connection:
+            self._connection.execute("BEGIN IMMEDIATE")
+            yield
+
     def get(self, voyage_id: int) -> Voyage | None:
         """Return a full record, or None when the id is absent."""
         _validate_id(voyage_id)
@@ -135,7 +146,7 @@ class VoyageDB:
     def create(self, data: Mapping) -> Voyage:
         """Create a voyage with an allocated id; title and references are required."""
         values = _values(data)
-        with self._connection:
+        with self.transaction():
             voyage_id = self._insert(values)
             record = self.get(voyage_id)
         return record
@@ -147,7 +158,7 @@ class VoyageDB:
         if not values:
             raise ValueError("set requires at least one field besides id")
         assignments = ", ".join(f"{_column(name)} = ?" for name in values)
-        with self._connection:
+        with self.transaction():
             cursor = self._connection.execute(
                 f"UPDATE voyages SET {assignments} WHERE id = ?",
                 (*values.values(), voyage_id),

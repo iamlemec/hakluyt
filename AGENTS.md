@@ -1,17 +1,43 @@
 # Project guidance
 
-This is a small research catalogue of Age of Sail voyages. Favor simplicity, readable records, and easy inspection over elaborate infrastructure. Solve the current task with the least machinery that makes the result useful.
+Hakluyt is a small research catalogue of Age of Sail voyages. Keep it easy to
+read, check and maintain.
 
-- **Keep the dataset understandable.** A voyage row should make sense when read on its own in JSON, a table, or a text export. Prefer descriptive text and conventional references over opaque codes, nested structures, or chains of linked tables.
-- **Follow the compact data model.** Use the single `voyages` table described in [SCHEMA.md](docs/SCHEMA.md). Routes are lists of known ports of call. Start and end dates are separate text values that preserve the precision of the evidence. Repeated names and other modest duplication are acceptable. Add auxiliary indices only when an actual query needs them.
-- **Make facts inspectable through citations.** Use ordinary bibliographic citations, page or folio numbers, archival references, and dataset record IDs or stable URLs. Make clear which source supports a fact when it would otherwise be ambiguous. Preserve uncertainty and disagreements in prose; leave unsupported fields empty.
-- **Avoid provenance machinery.** Do not add checksums, content hashes, immutable source archives, elaborate manifests, or separate assertion/evidence systems by default. Conventional references are sufficient for this project. Do not turn collecting historical information into an exercise in reconstructing every processing step.
-- **Keep the software small.** Prefer the Python standard library, straightforward SQLite queries, and the existing CLI. Introduce dependencies, abstractions, services, or new storage layers only to address a concrete need in the current task. Avoid speculative frameworks and extensibility work.
-- **Discourage tests as a default workflow.** Do not routinely add, expand, or run automated tests for ordinary edits. Prefer reading the changed code or records and, when useful, one focused CLI command or database query. Existing tests are not a mandatory gate for every task. Use targeted tests when explicitly requested, required by an applicable instruction, or justified by a substantial correctness risk that direct inspection cannot reasonably resolve. Avoid broad suites, coverage targets, and tests that merely repeat the implementation.
-- **Validate proportionately.** Check the specific behavior or data that changed, then stop. Do not build validation infrastructure or repeatedly rerun checks after the relevant question is settled. For experiments that write records, use a temporary database rather than adding fictional voyages to the real catalogue.
-- **Preserve useful work.** Keep stable voyage IDs, retain unrelated fields during updates, and avoid destructive replacements. This guidance does not itself authorize deleting existing tests, data, or tools.
-- **Keep source ingestion results recoverable.** Save each source's assignment and specific instructions in `sources/SOURCE/prompt.md`, and maintain `sources/SOURCE/ingest.sqlite` after accepted catalogue writes. Follow the source-backup convention in [INGESTION.md](docs/INGESTION.md); preserve existing backups and record their coverage and refresh status.
-- **Keep the scope focused.** Follow [DATA.md](docs/DATA.md): no hard tonnage floor; purely military voyages and patrols are excluded for now. Discuss mixed purposes and historical ambiguity in the record rather than expanding the schema to handle every edge case.
-- **Prioritize early destination-based voyages.** Begin acquisition with long-distance voyages between continents, especially fifteenth-, sixteenth-, and early seventeenth-century trade and exploration. Defer whaling and sealing. Failed or diverted attempts remain eligible; a destination need not have been reached, but intended destinations are not actual port calls. Follow the first-source recommendations in DATA.md. For extraction, give each worker a bounded account and conventional citation; review candidate rows and reconcile duplicates before entering them in the catalogue.
+## Be concise
 
-Use judgment within the requested task. These preferences are not an approval checklist: make routine implementation choices and briefly explain any necessary departure from the simple approach.
+- Lead with the decision or action. Use plain words and short paragraphs.
+- State each rule once. Link to details. Drop recaps and obvious steps.
+- Give workers only the evidence and instructions they need. Keep replies
+  brief and save full records in files. Preserve citations and uncertainty.
+
+## Catalogue voyages
+
+- Follow [scope and priorities](docs/DATA.md). Start with early intercontinental
+  trade and exploration. Include failed or diverted attempts that sailed.
+  There is no minimum vessel size.
+  Exclude purely military voyages and patrols. Defer whaling and sealing.
+- Use the single [voyages table](docs/SCHEMA.md). Each row should stand alone.
+  Keep dates as precise as the evidence allows and list only actual calls.
+- Cite editions and pages, archival references or dataset records. Attribute
+  conflicting claims, explain mixed purposes and leave unsupported fields empty.
+- Save each ingestion assignment in `sources/SOURCE/prompt.md`. Use the
+  [batch CLI](docs/INGESTION.md#prepare). Send every assigned entry for
+  interpretation in a fresh session per batch. Read the pilot directly
+  and review only [summaries](docs/INGESTION.md#batch-context) afterward.
+- Reconcile duplicates before import. Preserve IDs, earlier evidence and
+  unrelated fields.
+- After each import, refresh and verify the cumulative
+  [source backup](docs/INGESTION.md#source-instructions-and-backups)
+  (`sources/SOURCE/ingest.sqlite`). Log coverage and refresh status.
+
+## Keep changes small
+
+Prefer the existing CLI, Python standard library and simple SQLite queries.
+Add dependencies or indexes only for a concrete need. Use ordinary citations
+and skip elaborate provenance tracking. Preserve data, backups, tools and tests.
+
+Inspect what changed. Use a focused command or query if helpful and a temporary
+database for experiments. Add or run tests only when requested, required or
+when inspection leaves a substantial risk unresolved.
+
+Make routine decisions yourself. Briefly explain necessary departures.

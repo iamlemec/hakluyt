@@ -92,7 +92,7 @@ def request_body(session: dict, prompt: str) -> dict:
         inputs.extend(turn["response"]["output"])
     inputs.append(_message(prompt))
     if len(_json(inputs)) > session["max_input_chars"]:
-        raise ValueError("history exceeds max_input_chars; start a new bounded group with a cited handoff")
+        raise ValueError("history exceeds max_input_chars; split the batch or shorten the follow-up")
     return {
         "model": session["model"], "input": inputs,
         "prompt_cache_key": session["prompt_cache_key"],

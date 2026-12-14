@@ -1,46 +1,54 @@
 # Voyages table
 
-The SQLite table `voyages` stores one vessel's voyage or documented passage per row, with a fleet exception below. [DATA.md](DATA.md) defines collection scope. Most columns are text; names and other modest duplication are intentional.
+Record one vessel's voyage or documented passage per row. Combine accounts of
+the same passage. Keep distinct outward and homeward passages when the source
+does, and explain their relationship. Calls, cargo entries and incidents belong
+within a voyage.
 
-| Name | Type | Description |
+Use one `fleet` row only when vessel histories cannot be separated. Attribute
+ship-specific details and avoid counting a fleet alongside its replacements.
+
+| Name | Type | Meaning |
 | --- | --- | --- |
-| `id` | `INTEGER` | Primary key. Stable identifier for this voyage record, independent of its name, dates, or source identifiers. |
-| `title` | `TEXT` | Short label identifying the voyage, typically combining ship or expedition name, approximate dates, and destination or purpose. |
-| `record_scope` | `TEXT` | `vessel` for an individual ship's voyage; `fleet` when the available account describes several ships collectively. Defaults to `vessel`. |
-| `expedition` | `TEXT` | Name or description of a wider expedition, fleet, or undertaking to which the voyage belongs. |
-| `ship_name` | `TEXT` | Vessel's name during the voyage, including useful aliases or renamings. For a fleet record, list the known ships. |
-| `ship_type` | `TEXT` | Vessel type as documented, retaining original terminology or uncertain identification where appropriate. |
-| `rig` | `TEXT` | Sail arrangement or rig, where known. |
-| `propulsion` | `TEXT` | Means of propulsion during the voyage, such as sail, sail and oars, or auxiliary steam. |
-| `size` | `TEXT` | Reported tonnage, capacity, or dimensions, retaining units, measurement conventions, and qualifications. |
-| `ship_details` | `TEXT` | Other identifying details: construction date and place, shipyard, hull material, rebuilds, or previous service. |
-| `flag` | `TEXT` | Reported flag, allegiance, or registering authority during the voyage. Explain changes or ambiguity in prose. |
-| `home_port` | `TEXT` | Home port or port of registry; distinguish the two in text if they differ. |
-| `owner` | `TEXT` | Owner or owners of the vessel, including shares or ownership changes when useful and documented. |
-| `operator` | `TEXT` | Company, merchant, charterer, or other party operating the vessel for this voyage. |
-| `sponsor` | `TEXT` | Person, organization, or authority financing or commissioning the voyage. |
-| `captain` | `TEXT` | Captain or captains, with succession or periods of command described when known. |
-| `master` | `TEXT` | Sailing master or masters, where the source identifies that role. Preserve the source's distinction between master and captain. |
-| `other_people` | `TEXT` | Other relevant named participants and their roles, such as expedition commander, pilot, supercargo, or naturalist. |
-| `start_date` | `TEXT` | Departure date or approximate beginning of the voyage, at the precision supported by the evidence. |
-| `end_date` | `TEXT` | Date or approximate time of return, arrival elsewhere, loss, abandonment, or other termination of the voyage. |
-| `route` | `TEXT` | Known ports of call, one per line in travel order where known, including departure and final ports when documented. Preserve repeat visits. |
-| `purpose` | `TEXT` | Intended objectives, such as trade, exploration, surveying, diplomacy, or whaling. Describe mixed purposes together. |
-| `collection` | `TEXT` | Source collection or editorial grouping, such as DAS or curated exploration voyages. Multiple memberships can be listed. |
-| `inclusion_note` | `TEXT` | Brief reason for inclusion when significance or scope needs explanation. |
-| `cargo` | `TEXT` | Goods carried, quantities, units, values, currencies, and loading or unloading details where known. Distinguish cargo from provisions or ballast. |
-| `people_aboard` | `TEXT` | Crew, passengers, enslaved people, and other groups; counts, names, and significant embarkations, transfers, or losses where documented. |
-| `outcome` | `TEXT` | What happened to this voyage: completion, diversion, capture, wreck, disappearance, or other result, including significant human consequences. |
-| `ship_fate` | `TEXT` | Vessel's eventual fate, if known. This may occur after the recorded voyage and should include its date when available. |
-| `notes` | `TEXT` | Other narrative details, incidents, uncertainties, conflicting accounts, and qualifications that need explanation. |
-| `references` | `TEXT` | Bibliographic citations, archival references, or dataset record links, identifying the facts supported by each source where necessary. |
+| `id` | `INTEGER` | Stable catalogue key, assigned on creation |
+| `title` | `TEXT` | Ship or expedition, dates and destination or purpose |
+| `record_scope` | `TEXT` | `vessel` (default) or `fleet` |
+| `expedition` | `TEXT` | Wider expedition or fleet |
+| `ship_name` | `TEXT` | Name and aliases, or known fleet members |
+| `ship_type` | `TEXT` | Type in source terminology |
+| `rig` | `TEXT` | Sail arrangement |
+| `propulsion` | `TEXT` | Sail, oars, steam or combination |
+| `size` | `TEXT` | Tonnage, capacity or dimensions with original units and conventions |
+| `ship_details` | `TEXT` | Construction, rebuilds or prior service |
+| `flag` | `TEXT` | Flag, allegiance or registration during voyage |
+| `home_port` | `TEXT` | Home and registry ports, distinguished if different |
+| `owner` | `TEXT` | Vessel owners, shares and changes |
+| `operator` | `TEXT` | Operating merchant, company or charterer |
+| `sponsor` | `TEXT` | Who financed or commissioned the voyage |
+| `captain` | `TEXT` | Captains and succession |
+| `master` | `TEXT` | Sailing master as identified by source |
+| `other_people` | `TEXT` | Other named participants and roles |
+| `start_date` | `TEXT` | Departure |
+| `end_date` | `TEXT` | Return, arrival, loss, abandonment or other endpoint |
+| `route` | `TEXT` | Actual ports in order, one per line, including endpoints and repeat calls |
+| `purpose` | `TEXT` | Objectives, including mixed aims and intended destinations |
+| `collection` | `TEXT` | Source or editorial groupings |
+| `inclusion_note` | `TEXT` | Why the voyage qualifies, if unclear |
+| `cargo` | `TEXT` | Goods, quantities, units, values, currencies and transfers. Distinguish provisions and ballast. |
+| `people_aboard` | `TEXT` | Crew, passengers, enslaved people and others. Include counts, transfers and losses. |
+| `outcome` | `TEXT` | Voyage result and human consequences |
+| `ship_fate` | `TEXT` | Vessel's eventual fate and date |
+| `notes` | `TEXT` | Incidents, uncertain calls or order, conflicting accounts and estimates |
+| `references` | `TEXT` | Citations and source identifiers |
 
-Required fields are `id`, `title`, `record_scope`, and `references`. All other fields may be `NULL`. Use `NULL` for missing information rather than empty strings or placeholder values; explain meaningful uncertainty, illegibility, or disagreement in text. Zero means a documented zero. All text columns may contain multiple lines.
+Stored rows require `id`, `title`, `record_scope` and `references`. Text can span
+lines. Use `NULL` for missing values. Zero requires evidence. Keep roles and
+fleet versus vessel quantities distinct. Never fill gaps in a route.
 
-**Dates.** Use `YYYY-MM-DD`, `YYYY-MM`, or `YYYY` when supported; otherwise use text such as `c. 1610`, `spring 1610`, `before 1610-05`, or `1610 or 1611`. Preserve calendar qualifications and avoid invented precision. Publication, accounting, and duty-payment dates are not automatically voyage dates. These strings cannot be assumed to sort chronologically.
+Use `YYYY-MM-DD`, `YYYY-MM`, `YYYY` or qualified text such as `spring 1610`.
+Preserve calendars and competing readings. Check what a date measures before
+using it. These strings may sort out of sequence.
 
-**Routes.** Record known calls without filling gaps with a presumed sailing itinerary. Explain uncertain order or tentative calls in `notes`. Intended destinations that were not visited belong in `purpose` or `notes`. A voyage ending at sea can have an `end_date` and `outcome` without a final port in `route`.
-
-**References.** Cite book editions/pages, archival shelfmarks/folios, or dataset releases/record IDs and stable URLs. Connect citations to facts when needed: `Dates and captain: [1]; cargo: [2], pp. 41–43`. One citation can support the whole row. Explain conflicting evidence and imported estimates in prose; retellings are not independent corroboration. Source IDs belong here, separate from our `id`. In SQL, quote `"references"`.
-
-**Counting records.** A voyage ends at return, arrival elsewhere, loss, abandonment, or another documented endpoint. Preserve a source's outward/homeward passages when useful and explain their relationship. Several accounts can enrich one row. Use a fleet row when individual ship histories cannot be separated, attributing differing details in its text. Avoid counting that row alongside its replacement vessel rows. Port calls, cargo entries, and incidents are not separate voyages.
+Cite editions and pages, shelfmarks and folios, or releases with record IDs
+and stable URLs. Attribute facts when sources differ. A retelling adds no
+independent confirmation. Quote `"references"` in SQL.
