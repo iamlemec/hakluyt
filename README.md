@@ -18,7 +18,8 @@ python -m hakluyt search Lisbon --field route --limit 10
 
 `init` creates missing directories and tables and preserves existing rows.
 The default database is `data/voyages.sqlite` relative to the current directory.
-Git ignores it, so back it up separately. Put `--db PATH` before the command
+Git ignores it. [Back it up manually](#back-up-the-catalogue) after adding sources.
+Put `--db PATH` before the command
 to use another file.
 
 Try a fictional voyage in a fresh database. Its first ID will be 1.
@@ -81,3 +82,16 @@ See [text preparation](docs/SOURCES.md) and
 
 Optional installation with `python -m pip install -e .` in a virtual environment
 adds `voyages`, `voyage-sources`, `voyage-ingest` and `voyage-agents`.
+
+## Back up the catalogue
+
+After ingestion finishes, run from the repository root.
+
+```sh
+python3 scripts/backup.py backup
+```
+
+This sends an encrypted snapshot of `sources/`, `data/agent-sessions/` and
+a checked SQLite copy of `data/voyages.sqlite` to Backblaze B2. Allow temporary
+space for one full copy. Backups run manually and keep all snapshots.
+See [setup and recovery](docs/INGESTION.md#offsite-backups).

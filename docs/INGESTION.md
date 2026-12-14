@@ -156,6 +156,43 @@ order, newest last. Inspect before replacing a damaged catalogue. Changes since
 the last refresh need separate recovery. For a whole live database copy use
 `sqlite3.Connection.backup()` to include committed WAL changes.
 
+### Offsite backups
+
+Use the [manual backup command](../README.md#back-up-the-catalogue) after adding
+sources. It uses [restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html#backblaze-b2)
+over the B2 S3-compatible API. The repository is under `hakluyt/` in the bucket.
+
+**Setup.** Install restic. Run `python3 scripts/backup.py configure BUCKET`
+with your private bucket name. Enter its S3 endpoint, a bucket-specific
+read/write key ID and application key, and a separate restic password.
+The script stores these in `~/.config/hakluyt/backup.json` (mode 600).
+Save the restic password in a password manager. You can replace the B2 key
+if you lose it. You still need the restic password to decrypt the backup.
+Run `python3 scripts/backup.py init` once for a new repository only.
+
+**Browse.** List snapshots, the contents of two directories, or the whole
+file tree without restoring it. Replace `latest` with any snapshot ID.
+
+```sh
+python3 scripts/backup.py snapshots
+python3 scripts/backup.py ls latest /sources /data
+python3 scripts/backup.py ls latest | less
+```
+
+**Recovery.** On a replacement machine, configure the same bucket and password
+and skip `init`. Restore to an empty directory. Substitute a snapshot ID for
+`latest` to recover an earlier version.
+
+```sh
+target="$(mktemp -d)"
+python3 scripts/backup.py restore latest --verify --target "$target"
+sqlite3 -readonly "$target/data/voyages.sqlite" 'PRAGMA integrity_check; SELECT count(*) FROM voyages;'
+echo "$target"
+```
+
+Inspect the restored `data/` and `sources/` before replacing any working files.
+The temporary paths in the snapshot listing refer to staging directories.
+
 ## Account inventory
 
 Use `python -m hakluyt.ingest --accounts INVENTORY COMMAND` (`voyage-ingest`).
