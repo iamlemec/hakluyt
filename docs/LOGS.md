@@ -51,15 +51,15 @@ remain uncertain. All imported IDs were linked and required fields checked.
 | L, 10378–10429 | Peter's Pegu return lacks a documented sea leg or carrier. |
 | LXVII, 12980–12986, 13015–13018 | Amity and Concord carried letters. Purpose and itinerary are unknown. Dates conflict. Amity's link to 116 is unproved. |
 
-The [inventory](../sources/hakluyt/accounts.json) and
-[group decisions](../sources/hakluyt/candidates/full-run/) retain leads for
+The [inventory](../sources/hakluyt_vol11/accounts.json) and
+[group decisions](../sources/hakluyt_vol11/candidates/full-run/) retain leads for
 Bristow and Greene Dragon (X), Golden Noble and Aldersey (XV), Cabot (XXXIV),
 Fenner's pinnace and the coppersmiths' ship (XLIII), Make-speede (XLIV),
 Cherubin and a French bark (LXV), Golden Dragon and unidentified sails
 (LXX–LXXI). See [sessions](../data/agent-sessions/full-run/).
 
-On 11 December 2026 the [assignment](../sources/hakluyt/prompt.md) was
-reconstructed and the user-created [backup](../sources/hakluyt/ingest.sqlite)
+On 11 December 2026 the [assignment](../sources/hakluyt_vol11/prompt.md) was
+reconstructed and the user-created [backup](../sources/hakluyt_vol11/ingest.sqlite)
 verified against all 133 catalogue rows, IDs 1–133.
 
 ## Dutch-Asiatic Shipping

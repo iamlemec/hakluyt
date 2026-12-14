@@ -15,8 +15,8 @@ from .db import DEFAULT_DB, TEXT_FIELDS, _validate_id, _values
 from .sources import _range, _positive, _save, packet, text_lines
 
 
-DEFAULT_SOURCE = Path("sources/hakluyt/principal-navigations-vol-11.txt")
-DEFAULT_ACCOUNTS = Path("sources/hakluyt/accounts.json")
+DEFAULT_SOURCE = Path("sources/hakluyt_vol11/principal-navigations-vol-11.txt")
+DEFAULT_ACCOUNTS = Path("sources/hakluyt_vol11/accounts.json")
 REFERENCE = ("Richard Hakluyt, The Principal Navigations, Voyages, Traffiques and "
              "Discoveries of the English Nation, ed. Edmund Goldsmid, vol. XI: Africa "
              "(Edinburgh, 1889); Project Gutenberg ebook 12693, "
