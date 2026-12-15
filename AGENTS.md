@@ -1,6 +1,6 @@
 # Project guidance
 
-Hakluyt is a small research catalogue of Age of Sail voyages. Keep it easy to
+Hakluyt is a small research catalogue of voyages by water. Keep it easy to
 read, check and maintain.
 
 ## Be concise
@@ -12,10 +12,9 @@ read, check and maintain.
 
 ## Catalogue voyages
 
-- Follow [scope and priorities](docs/DATA.md). Start with early intercontinental
-  trade and exploration. Include failed or diverted attempts that sailed.
-  There is no minimum vessel size.
-  Exclude purely military voyages and patrols. Defer whaling and sealing.
+- [Include every documented water passage](docs/DATA.md#scope) by default
+  across all sources. Keep incomplete or disputed voyages with the uncertainty
+  noted. Use acquisition priorities only to choose the next source.
 - Use the single [voyages table](docs/SCHEMA.md). Each row should stand alone.
   Keep dates as precise as the evidence allows and list only actual calls.
 - Cite editions and pages, archival references or dataset records. Attribute
@@ -26,9 +25,11 @@ read, check and maintain.
   and review only [summaries](docs/INGESTION.md#batch-context) afterward.
 - Reconcile duplicates before import. Preserve IDs, earlier evidence and
   unrelated fields.
-- After each import, refresh and verify the cumulative
-  [source backup](docs/INGESTION.md#source-instructions-and-backups)
-  (`sources/SOURCE/ingest.sqlite`). Log coverage and refresh status.
+- The user handles backups. Unless the user explicitly asks, do not run
+  backup commands, make extra database copies or upload backups.
+- The import CLI automatically updates and verifies each
+  [source file](docs/INGESTION.md#source-instructions-and-backups)
+  (`sources/SOURCE/ingest.sqlite`). Log coverage and the CLI's result.
 
 ## Keep changes small
 

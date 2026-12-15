@@ -8,12 +8,13 @@ and proposes changes. Use one fresh session per batch. No separate reviewer.
 
 Check Git status, `AGENTS.md`, the source notes and prior coverage. Save
 the [assignment](../docs/INGESTION.md#source-instructions-and-backups) in
-`sources/SOURCE/prompt.md`. Resolve missing scope before processing.
-A full export alone does not authorize a full import.
+`sources/SOURCE/prompt.md`. Cover all entries in the assigned source unless
+the user specifies a narrower selection.
 
-This prompt authorizes files, API calls, checks, imports and backups within
-the assignment's limits. Preserve inputs and earlier work. Use a fresh run
-name or resume from `progress`.
+This prompt authorizes files, API calls, checks and imports within the
+assignment's limits. Leave [backups](../AGENTS.md#catalogue-voyages) to the
+user. Preserve inputs and earlier work. Use a fresh run name or resume
+from `progress`.
 
 ## 2. Map the source
 
@@ -32,7 +33,7 @@ zeros, comments and uncertainties. Keep blanks unknown.
 - Keep fleet totals separate from individual counts and voyage outcomes
   separate from later ship fates.
 - Give the interpreter the source conventions and [scope](../docs/DATA.md#scope).
-  Flag uncertain dates, missing departures and mixed purposes.
+  Preserve incomplete voyages and flag uncertainties in the record.
 
 ## 3. Process each batch
 
@@ -75,11 +76,11 @@ as a new passage, support for another record or a hold pending evidence.
 ### 3.5 Import and verify
 
 [Accept](../docs/INGESTION.md#accept) reviewed results. Check import counts
-and cumulative backup status before continuing.
+and the CLI's verification result for `ingest.sqlite` before continuing.
 
 ## 4. Verify coverage and report
 
 Reconcile physical rows, passage counts and `progress` decisions. Record
-mapping choices, exceptions, backup coverage and usage in the
+mapping choices, exceptions, source coverage and usage in the
 [completion log](../docs/INGESTION.md#completion-log). Report totals,
 material uncertainty and estimated cost. Separate holds from unfinished work.

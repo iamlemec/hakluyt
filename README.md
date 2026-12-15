@@ -1,8 +1,9 @@
 # Hakluyt
 
-Hakluyt catalogues Age of Sail voyages departing in 1450–1850, starting with
-early intercontinental exploration and trade. The [collection log](docs/LOGS.md)
-covers Hakluyt's *Principal Navigations*, vols. XI–XIV, and Dutch-Asiatic Shipping.
+Hakluyt catalogues documented voyages by water of any date, purpose or
+distance, from local river crossings to ocean expeditions. The
+[collection log](docs/LOGS.md) covers Hakluyt's *Principal Navigations*,
+vols. I–XVI, and Dutch-Asiatic Shipping.
 
 See [scope and next sources](docs/DATA.md) and the [voyages table](docs/SCHEMA.md).
 
@@ -86,7 +87,8 @@ adds `voyages`, `voyage-sources`, `voyage-ingest` and `voyage-agents`.
 
 ## Back up the catalogue
 
-After ingestion finishes, run from the repository root.
+You handle backups yourself. Codex only runs them on explicit request.
+To back up the catalogue manually, run this from the repository root.
 
 ```sh
 python3 scripts/backup.py backup
@@ -94,5 +96,5 @@ python3 scripts/backup.py backup
 
 This sends an encrypted snapshot of `sources/`, `data/agent-sessions/` and
 a checked SQLite copy of `data/voyages.sqlite` to Backblaze B2. Allow temporary
-space for one full copy. Backups run manually and keep all snapshots.
+space for one full copy. The script keeps all snapshots.
 See [setup and recovery](docs/INGESTION.md#offsite-backups).

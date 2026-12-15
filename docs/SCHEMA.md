@@ -33,7 +33,7 @@ ship-specific details and avoid counting a fleet alongside its replacements.
 | `route` | `TEXT` | Actual ports in order, one per line, including endpoints and repeat calls |
 | `purpose` | `TEXT` | Objectives, including mixed aims and intended destinations |
 | `collection` | `TEXT` | Source or editorial groupings |
-| `inclusion_note` | `TEXT` | Why the voyage qualifies, if unclear |
+| `inclusion_note` | `TEXT` | Evidence for an inferred or disputed passage, if helpful |
 | `cargo` | `TEXT` | Goods, quantities, units, values, currencies and transfers. Distinguish provisions and ballast. |
 | `people_aboard` | `TEXT` | Crew, passengers, enslaved people and others. Include counts, transfers and losses. |
 | `outcome` | `TEXT` | Voyage result and human consequences |

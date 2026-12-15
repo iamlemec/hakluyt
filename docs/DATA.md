@@ -2,26 +2,27 @@
 
 ## Scope
 
-- Include exploration and trade departing **1450–1850 inclusive**. Keep later
-  endpoints, qualify uncertain departures and label exceptions. Failed, lost
-  and diverted voyages qualify if they sailed. Record mixed sail/steam as given.
-- Explain the significance of curated voyages, such as route development,
-  science or diplomacy. Systematic collections may include routine trade.
-  Claim completeness only for a stated selection.
-- Exclude purely military voyages, patrols, blockades and troop transports.
-  Naval exploration and mixed ventures can qualify. Explain privateering or
-  raiding explicitly.
-- No size minimum. Keep subsidiary boats with the parent voyage unless they
-  undertook an independent expedition.
-- Defer whaling, sealing, local fishing, routine coastal and harbor traffic,
-  ferries and inland transport. Keep river legs of eligible seagoing voyages.
+**The default for every source is to include all documented water voyages.**
+Date, purpose, distance, location, vessel size and propulsion are unrestricted.
+This includes military service, patrols, troop transport, whaling, sealing,
+fishing, ferries, routine harbor traffic and inland passages.
+
+Keep failed, lost and diverted attempts that began. Record independent
+boat journeys even when the parent ship has its own entry. Include reported,
+inferred and disputed passages with the evidence and uncertainty attributed.
+Leave unknown fields empty. Questions about details can wait.
+
+Keep proposals, generic descriptions of traffic, land-only travel and
+placeholders in the inventory unless they also document a particular water
+journey. Combine accounts of the same passage under one [record](SCHEMA.md).
+Limit completeness claims to the material reviewed.
 
 ## Acquisition order
 
-Prioritize intercontinental exploration and trade from the 1400s through the
-early 1600s. [Hakluyt XI–XIV and the supplied DAS export](LOGS.md) are reviewed.
-Next, take one collection at a time from other Hakluyt volumes, early East
-India accounts and Portuguese or Spanish sources.
+Choose sources on early intercontinental exploration and trade first.
+[Hakluyt I–XVI and the supplied DAS export](LOGS.md) are reviewed.
+Next, take one collection at a time from early East India accounts and
+Portuguese or Spanish sources.
 
 The 2 December 2026 survey found mostly European records. Seek pre-1595 voyages,
 independent regional trade and Indian Ocean, East Asian, Ottoman, African and
@@ -40,7 +41,7 @@ after grouping source rows.
 | [Sound Toll Registers](https://www.soundtoll.nl/) | Baltic passages, 1497–1857. [STRO 2.0](https://github.com/dhofu/stro20) and [legacy snapshot](https://doi.org/10.6084/m9.figshare.27176202). Keep passage IDs. A master's domicile cannot establish flag. |
 | [Navigocorpus](https://navigocorpus.huma-num.fr/) and [PORTIC](https://gitlab.huma-num.fr/portic/navigocorpus) | Overlapping movements. Group dated calls. PORTIC covers eighteenth-century French ports. |
 | [CLIWOC 2.1](https://doi.pangaea.de/10.1594/PANGAEA.611088) | Weather and position observations, 1750–1854. Check actual dates. CC BY 3.0. |
-| [Whaling History](https://whalinghistory.org/participate/download/) | Deferred. [American offshore voyages](https://research.mysticseaport.org/databases/whaling-voyages/intro/) use CC BY 4.0. Check other collections separately. |
+| [Whaling History](https://whalinghistory.org/participate/download/) | [American offshore voyages](https://research.mysticseaport.org/databases/whaling-voyages/intro/) use CC BY 4.0. Check other collections separately. |
 
 ## Narratives and archives
 

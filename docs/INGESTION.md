@@ -4,6 +4,10 @@ Run `python -m hakluyt.ingest` (or `voyage-ingest`) from the repository root.
 Use the [structured](../prompts/ingest_structured.md) or
 [narrative](../prompts/ingest_unstructured.md) instructions.
 
+Apply the [same scope](DATA.md#scope) to every source. Use the full assigned
+material unless the user sets a narrower selection. When resuming earlier work,
+check old guidance for superseded filters. Keep completed decisions as history.
+
 ## Roles
 
 - **Coordinator** — the Codex conversation that sets scope, checks the pilot,
@@ -146,7 +150,9 @@ clean/resume choice, source rules and model, cost, call and concurrency limits
 in `sources/SOURCE/prompt.md`. Append dated amendments. Separate user requests
 from implementation choices and label retrospective summaries.
 
-After each acceptance the CLI refreshes `sources/SOURCE/ingest.sqlite`.
+The user handles backups. Agents follow the [project rules](../AGENTS.md#catalogue-voyages).
+
+After each acceptance the CLI automatically refreshes `sources/SOURCE/ingest.sqlite`.
 It combines prior backup IDs with newly accepted and supported IDs, copies
 their current full catalogue rows and compares every ID and value before
 replacing the backup. Keep the prior backup intact between runs. These files
@@ -165,8 +171,8 @@ to that catalogue.
 
 ### Offsite backups
 
-Use the [manual backup command](../README.md#back-up-the-catalogue) after adding
-sources. It uses [restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html#backblaze-b2)
+The [manual backup command](../README.md#back-up-the-catalogue) uses
+[restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html#backblaze-b2)
 over the B2 S3-compatible API. The repository is under `hakluyt/` in the bucket.
 
 **Setup.** Install restic. Run `python3 scripts/backup.py configure BUCKET`
@@ -249,6 +255,6 @@ Never replay completed calls. Clear a stale lock only after its process stops.
 
 Update the [overview and run entry](LOGS.md). Preserve prior results. Record
 date, citation, coverage, decisions, added and updated IDs and counts,
-exclusions, holds, backup verification and working-file links including
+exclusions, holds, the CLI's verification result and working-file links including
 `prompt.md` and `ingest.sqlite`. Include actual usage, model, tier, pricing
 date, estimated cost and exclusions. Keep detailed decisions in source files.

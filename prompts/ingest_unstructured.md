@@ -9,11 +9,13 @@ and extracts cited voyages. Use one fresh session per batch. No separate reviewe
 Check Git status, `AGENTS.md`, the source notes and prior coverage. Save
 the [assignment](../docs/INGESTION.md#source-instructions-and-backups) in
 `sources/SOURCE/prompt.md`. Identify the edition, assigned documents,
-pages or dates and known text problems. Resolve gaps in scope first.
+pages or dates and known text problems. Cover the full assigned source
+unless the user specifies a narrower selection.
 
-This prompt authorizes files, API calls, checks, imports and backups within
-the assignment's limits. Preserve inputs and earlier work. Use a fresh run
-name or resume from `progress`.
+This prompt authorizes files, API calls, checks and imports within the
+assignment's limits. Leave [backups](../AGENTS.md#catalogue-voyages) to the
+user. Preserve inputs and earlier work. Use a fresh run name or resume
+from `progress`.
 
 ## 2. Prepare the text and locate accounts
 
@@ -75,11 +77,11 @@ pending evidence.
 ### 3.5 Import and verify
 
 [Accept](../docs/INGESTION.md#accept) reviewed results. Check import counts
-and cumulative backup status before continuing.
+and the CLI's verification result for `ingest.sqlite` before continuing.
 
 ## 4. Verify coverage and report
 
 Check for gaps, unlinked evidence and duplicate coverage. Count documents
 separately from voyages. Update the [completion log](../docs/INGESTION.md#completion-log)
-and report totals, material uncertainty, backup location and estimated cost.
+and report totals, material uncertainty and estimated cost.
 Separate holds from unfinished work.

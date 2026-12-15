@@ -214,9 +214,10 @@ route, one per line, preserving order and repeat visits. Intended destinations
 are not actual calls. Put people, including enslaved people, in people_aboard.
 Separate voyage outcome from the ship's eventual fate. Do not equate captain,
 master, owner, operator, or sponsor unless the source supports that equivalence.
-Favor early long-distance exploration and destination-based trade. Core scope:
-departures 1450-1850, no minimum vessel size, no purely military trips or patrols;
-defer whaling for this pilot. Plans and retellings are not additional voyages.
+Include every documented water journey that began, regardless of date, purpose,
+distance or vessel. Include military, local and inland passages, independent
+boat journeys, and failed or diverted attempts. Keep disputed reports with
+attribution. Plans and general traffic alone establish no particular voyage.
 Combine mentions of the same voyage within this excerpt. Flag incomplete accounts
 and missing continuation in notes; never supply the missing history from memory.
 Cite the reference below and a precise locator for each record. These page
