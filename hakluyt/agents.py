@@ -1,4 +1,4 @@
-"""Small, persistent OpenAI Responses conversations; no worker tools or DB access."""
+"""Small, persistent OpenAI Responses conversations. Tools are opt-in per workflow."""
 
 import argparse
 from contextlib import contextmanager
@@ -73,24 +73,27 @@ def initialize(path: Path, *, model: str, cache_key: str, instructions: list[Pat
     return status(path, session)
 
 
-def _message(prompt: str) -> dict:
-    return {"role": "user", "content": [{"type": "input_text", "text": prompt}]}
+def _inputs(prompt):
+    if isinstance(prompt, list):
+        # A tool continuation answers every function call in the preceding output.
+        return prompt
+    return [{"role": "user", "content": [{"type": "input_text", "text": prompt}]}]
 
 
-def request_body(session: dict, prompt: str) -> dict:
-    if not prompt.strip():
+def request_body(session: dict, prompt: str | list) -> dict:
+    if not prompt or (isinstance(prompt, str) and not prompt.strip()):
         raise ValueError("prompt must not be empty")
-    if len(prompt) > session["max_prompt_chars"]:
+    if isinstance(prompt, str) and len(prompt) > session["max_prompt_chars"]:
         raise ValueError("prompt exceeds max_prompt_chars; split at an account boundary")
     inputs = [{"role": "developer", "content": [{
         "type": "input_text", "text": session["instructions"],
         "prompt_cache_breakpoint": {"mode": "explicit"},
     }]}]
     for turn in session["turns"]:
-        inputs.append(_message(turn["prompt"]))
+        inputs.extend(_inputs(turn["prompt"]))
         # Keep every item, including encrypted reasoning, message phase, and IDs.
         inputs.extend(turn["response"]["output"])
-    inputs.append(_message(prompt))
+    inputs.extend(_inputs(prompt))
     if len(_json(inputs)) > session["max_input_chars"]:
         raise ValueError("history exceeds max_input_chars; split the batch or shorten the follow-up")
     return {
@@ -178,6 +181,8 @@ def status(path: Path, session: dict | None = None) -> dict:
 
 
 def run_turn(path: Path, prompt_path: Path, *, dry_run=False, timeout=180) -> dict:
+    if _load(path).get("mode") == "gazetteer":
+        raise ValueError("use the original hakluyt.gazetteer command with --correction for this session")
     prompt = prompt_path.read_text(encoding="utf-8")
     if dry_run:
         body = request_body(_load(path), prompt)

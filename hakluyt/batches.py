@@ -1,4 +1,4 @@
-"""One packet, one interpreter session and one import per batch."""
+"""Ingest source batches and share worker sessions with map extraction."""
 
 from collections import Counter
 from contextlib import closing, ExitStack
@@ -41,6 +41,12 @@ def _paths(run):
             Path("data/agent-sessions", source, name))
 
 
+def _ingestion_mode(config):
+    # Older run.json files used the original worker filenames as modes.
+    mode = config["mode"]
+    return {"extract": "narrative", "interpret": "structured"}.get(mode, mode)
+
+
 def _structured(path, mapping):
     """Accept a simple column map or a source-specific mapper's JSON output."""
     if mapping is None:
@@ -72,7 +78,7 @@ def _structured(path, mapping):
 
 def _prepare_packets(root, config, narrative_targets, size, skip=()):
     """On the first pass, save one packet and only the locators still to do."""
-    if config["mode"] == "extract":
+    if _ingestion_mode(config) == "narrative":
         reference, entries = narrative_targets(Path(config["inventory"]))
         key = "section"
     else:
@@ -131,10 +137,10 @@ def prepare(args, narrative_targets):
     config = {"database": str((args.db or DEFAULT_DB).resolve()), "max_chars": args.max_chars or 40000}
     if args.narrative:
         _require(not args.map, "--map requires --structured")
-        config.update(mode="extract", inventory=str(args.narrative.resolve()))
+        config.update(mode="narrative", inventory=str(args.narrative.resolve()))
         size = args.size or 1
     else:
-        config.update(mode="interpret", structured=str(args.structured.resolve()))
+        config.update(mode="structured", structured=str(args.structured.resolve()))
         if args.map:
             config["map"] = str(args.map.resolve())
         size = args.size or 10
@@ -186,6 +192,12 @@ def _turn(args, packet, session, config):
     if args.send:
         # Check the catalogue before paying for interpretation.
         VoyageDB(config["database"]).close()
+    mode = _ingestion_mode(config)
+    instructions = [Path("prompts", f"interpret_{mode}.md"), Path("docs/SCHEMA.md")]
+    return _session_turn(args, packet, session, config, instructions)
+
+
+def _session_turn(args, packet, session, config, instructions):
     if session.exists():
         saved = agents._load(session)
         if saved["turns"]:
@@ -193,11 +205,9 @@ def _turn(args, packet, session, config):
         _require(args.retry, "no saved response; check billing before --retry")
         return agents.run_turn(session, packet, dry_run=not args.send)
     _require(not args.retry, "no interrupted session to retry")
-    mode = config["mode"]
-    instructions = [Path("prompts", mode + ".md"), Path("docs/SCHEMA.md")]
     if args.guidance:
         instructions.append(args.guidance)
-    settings = dict(model=args.model, cache_key=f"hakluyt:{mode}:v1",
+    settings = dict(model=args.model, cache_key=f"hakluyt:{config['mode']}:v1",
                     instructions=instructions, max_prompt_chars=config["max_chars"],
                     max_output_tokens=args.max_output_tokens)
     if not args.send:
@@ -219,7 +229,7 @@ def _keyed(items, key, allowed):
     return indexed
 
 
-def _interpret(packet, reply):
+def _parse_structured(packet, reply):
     targets = {t["source_locator"]: t for t in packet["targets"]}
     checked = reply["checked"]
     _require(isinstance(checked, list) and len(checked) == len(targets) and set(checked) == set(targets),
@@ -254,7 +264,7 @@ def _interpret(packet, reply):
     return rows, decisions
 
 
-def _extract(packet, reply):
+def _parse_narrative(packet, reply):
     rows = reply["rows"]
     _require(isinstance(rows, list), "expected rows array")
     targets = {t["section"] for t in packet["targets"]}
@@ -276,7 +286,7 @@ def _extract(packet, reply):
     return rows, decisions
 
 
-def _drafts(directory, session, config):
+def _saved_reply(directory, session):
     saved = agents._load(session)
     turns = saved["turns"]
     _require(turns, "no completed response")
@@ -288,8 +298,13 @@ def _drafts(directory, session, config):
     reply = json.loads(agents._reply(response))
     issues = reply["general_issues"]
     _require(isinstance(issues, list) and all(_text(i) for i in issues), "invalid general issues")
-    parse = _interpret if config["mode"] == "interpret" else _extract
-    rows, decisions = parse(json.loads(text), reply)
+    return saved, json.loads(text), reply
+
+
+def _drafts(directory, session, config):
+    saved, packet, reply = _saved_reply(directory, session)
+    parse = _parse_structured if _ingestion_mode(config) == "structured" else _parse_narrative
+    rows, decisions = parse(packet, reply)
     for i, row in enumerate(rows, 1):
         values = _values(row)
         values["source_dirs"] = directory.parents[2].name
@@ -365,7 +380,7 @@ def _summary(directory, session, config):
     with VoyageDB(config["database"]) as db:
         matches = _matches(db, rows, decisions)
     _write(directory / "matches.json", matches)
-    patches = reply["patches"] if config["mode"] == "interpret" else []
+    patches = reply["patches"] if _ingestion_mode(config) == "structured" else []
     flags = [{"target": key, "reason": entry["reason"][:120]} for key, entry in decisions.items()
              if entry["decision"] in ("exclude", "uncertain")]
     summary = {

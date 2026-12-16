@@ -2,9 +2,7 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .venv/
-build/
 dist/
-data/*.sqlite
-data/*.sqlite-*
-data/agent-sessions/
 sources/
+data/
+build/

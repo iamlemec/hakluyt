@@ -42,7 +42,7 @@ Run steps 3.1–3.5 on batch 1. Only for the pilot, compare the full source
 and drafts. Check routine mappings, missed details and unsupported changes.
 
 After acceptance, use `progress` to [choose the batch size](../docs/INGESTION.md#size-the-remaining-batches).
-Increase it only if extraction is accurate and measured input and output
+Increase it only if drafts are accurate and measured input and output
 leave room. Reduce it for frequent corrections or denser records. Report
 usage, chosen size and projected cost. If targets remain, run
 `prepare SOURCE/RUN --remaining --size N` and repeat 3.1–3.5 from batch 2
@@ -58,7 +58,7 @@ which entries need interpretation.
 
 [Preview and send](../docs/INGESTION.md#batch) the packet with relevant
 guidance. Include only this batch's evidence and mapping rules.
-The [interpreter](interpret.md) checks each locator and returns changed
+The [structured worker](interpret_structured.md) checks each locator and returns changed
 fields with evidence, exclusions, holds and issues relevant to later batches.
 
 ### 3.3 Review the summary

@@ -2,7 +2,7 @@
 
 You are the **coordinator**, the Codex conversation guiding the import.
 The **interpreter** is the API worker that reads each assigned account
-and extracts cited voyages. Use one fresh session per batch. No separate reviewer.
+and drafts cited voyage records. Use one fresh session per batch. No separate reviewer.
 
 ## 1. Record the assignment
 
@@ -43,7 +43,7 @@ as context in the guidance.
 Check for missing voyages, merged accounts, unsupported claims and citation errors.
 
 After acceptance, use `progress` to [choose the batch size](../docs/INGESTION.md#size-the-remaining-batches).
-Combine more accounts only if extraction is accurate and measured input and
+Combine more accounts only if drafts are accurate and measured input and
 output leave room. Allow for longer passages and multiple voyages per account.
 Report usage, chosen size and projected cost. If targets remain, run
 `prepare SOURCE/RUN --remaining --size N` and repeat 3.1–3.5 from batch 2
@@ -58,7 +58,7 @@ continuations, missing passages or overlapping accounts.
 ### 3.2 Send the batch
 
 [Preview and send](../docs/INGESTION.md#batch) the cited excerpts and
-guidance by file. The [extraction instructions](extract.md) require a
+guidance by file. The [narrative worker](interpret_narrative.md) returns a
 decision for every target section, including those yielding no voyages.
 
 ### 3.3 Review the summary

@@ -13,8 +13,8 @@ check old guidance for superseded filters. Keep completed decisions as history.
 - **Coordinator** — the Codex conversation that sets scope, checks the pilot,
   reviews summaries and runs the CLI.
 - **Interpreter** — the paid API worker that checks every assigned entry.
-  It [patches mapped fields](../prompts/interpret.md) or
-  [extracts narrative voyages](../prompts/extract.md) using only supplied text.
+  It [checks structured records](../prompts/interpret_structured.md) or
+  [drafts voyages from narratives](../prompts/interpret_narrative.md) using only supplied text.
 
 ## Batch context
 
@@ -127,7 +127,7 @@ the saved IDs and completes outstanding work without repeating creates.
 
 After accepting batch 1, check `progress`. Skip this step if `unprepared`
 is zero. Otherwise review the pilot's first-call input and output, largest
-reply (including reasoning), follow-ups and extraction quality.
+reply (including reasoning), follow-ups and draft quality.
 
 `pilot.estimated_size` projects how many similar entries fit the packet
 limit and 75% of the output limit, using measured characters and peak output

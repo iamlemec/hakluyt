@@ -7,6 +7,25 @@ vols. I–XVI, and Dutch-Asiatic Shipping.
 
 See [scope and next sources](docs/DATA.md) and the [voyages table](docs/SCHEMA.md).
 
+## Workflows
+
+**Ingestion** adds source evidence to SQLite. **Map extraction** reads
+SQLite and builds DuckDB and Parquet files for the map and timeline.
+Give Codex the coordinator prompt. The CLI selects the worker for each stage.
+
+| Task | Coordinator prompt | Worker prompt |
+| --- | --- | --- |
+| Ingest narratives | [ingest_unstructured.md](prompts/ingest_unstructured.md) | [interpret_narrative.md](prompts/interpret_narrative.md) |
+| Ingest structured records | [ingest_structured.md](prompts/ingest_structured.md) | [interpret_structured.md](prompts/interpret_structured.md) |
+| Extract map and timeline data | [extract_coordinator.md](prompts/extract_coordinator.md) | [extract_worker.md](prompts/extract_worker.md) |
+| Research historical names | [gazetteer_coordinator.md](prompts/gazetteer_coordinator.md) | [Identify](prompts/gazetteer_identify.md), [select](prompts/gazetteer_select.md), [audit](prompts/gazetteer_audit.md) |
+
+The [offline build](docs/EXTRACTION.md#offline-build) generates
+`build/hakluyt/` from the Hakluyt catalogue, accepted extraction readings
+and live gazetteer. It reuses the paid interpretation. The
+[gazetteer CLI](docs/GAZETTEER.md#research-batches) groups outstanding
+calls by label and adds reviewed places and aliases to CSV.
+
 ## CLI
 
 Run from the repository with Python 3.10+ and SQLite. No Python packages
@@ -69,21 +88,21 @@ Pass a path to both calls for another database. Each `db.create(row)` or
 
 ## Ingest a source
 
-Ask Codex to run the [narrative](prompts/ingest_unstructured.md) or
-[structured](prompts/ingest_structured.md) prompt. Specify the source,
-coverage, whether to resume and any spending limits.
+Choose the [ingestion workflow](#workflows). Specify the source, coverage,
+whether to resume and any spending limits.
 
 Use [`prepare`, `batch`, `accept` and `progress`](docs/INGESTION.md#prepare)
 with `python -m hakluyt.ingest`. Python maps clear fields. Each batch gets
 a fresh interpreter session covering every entry. Codex reads the pilot
 directly, [sizes the remaining batches](docs/INGESTION.md#size-the-remaining-batches)
-using token usage and extraction quality, then sees only summaries.
+using token usage and draft quality, then sees only summaries.
 
 See [text preparation](docs/SOURCES.md) and
 [source backups](docs/INGESTION.md#source-instructions-and-backups).
 
 Optional installation with `python -m pip install -e .` in a virtual environment
-adds `voyages`, `voyage-sources`, `voyage-ingest` and `voyage-agents`.
+adds `voyages`, `voyage-sources`, `voyage-ingest`, `voyage-extract`,
+`voyage-gazetteer` and `voyage-agents`.
 
 ## Back up the catalogue
 
