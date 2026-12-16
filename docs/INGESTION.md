@@ -175,6 +175,14 @@ The [manual backup command](../README.md#back-up-the-catalogue) uses
 [restic](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html#backblaze-b2)
 over the B2 S3-compatible API. The repository is under `hakluyt/` in the bucket.
 
+Each new snapshot includes both `data/` and `sources/` recursively.
+The script uses SQLite to copy `data/voyages.sqlite` and any other
+`.sqlite` file with a journal, WAL or shared-memory file. Committed changes
+go into the database copy and the temporary files stay behind. Other files
+keep their original contents. The script checks every staged `.sqlite` file
+and stops before upload if it detects a lock or a change during staging.
+The [generated map](EXTRACTION.md#offline-build) lives outside these directories.
+
 **Setup.** Install restic. Run `python3 scripts/backup.py configure BUCKET`
 with your private bucket name. Enter its S3 endpoint, a bucket-specific
 read/write key ID and application key, and a separate restic password.

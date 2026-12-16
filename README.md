@@ -113,7 +113,8 @@ To back up the catalogue manually, run this from the repository root.
 python3 scripts/backup.py backup
 ```
 
-This sends an encrypted snapshot of `sources/`, `data/agent-sessions/` and
-a checked SQLite copy of `data/voyages.sqlite` to Backblaze B2. Allow temporary
-space for one full copy. The script keeps all snapshots.
+This sends an encrypted snapshot of all of `data/` and `sources/` to
+Backblaze B2, including both catalogues, extraction records and the
+gazetteer. The script checks every staged `.sqlite` file and keeps all
+snapshots. Allow temporary space for both directories.
 See [setup and recovery](docs/INGESTION.md#offsite-backups).

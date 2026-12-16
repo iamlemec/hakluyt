@@ -16,7 +16,7 @@ from contextlib import closing
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = Path.home() / ".config/hakluyt/backup.json"
-TREES = ("sources", "data/agent-sessions")
+TREES = ("sources", "data")
 CATALOGUE = "data/voyages.sqlite"
 ENDPOINT = re.compile(r"s3\.([a-z0-9-]+)\.backblazeb2\.com")
 
@@ -83,33 +83,58 @@ def inventory():
     for tree in TREES:
         for path in (ROOT / tree).rglob("*"):
             if path.name.endswith(".lock"):
-                sys.exit("Ingestion is busy. Retry after it finishes.")
+                sys.exit(f"Found {path.relative_to(ROOT)}. Retry after the writer finishes.")
             info = path.lstat()
             files[path] = (info.st_ino, info.st_size, info.st_mtime_ns)
     return files
 
 
+def stage_files(stage):
+    before = inventory()
+    databases = [p for p in before if p.suffix == ".sqlite" and not p.is_symlink() and p.is_file()]
+    catalogue = ROOT / CATALOGUE
+    if catalogue not in databases:
+        sys.exit(f"Missing catalogue file {CATALOGUE}.")
+
+    # Preserve the exact bytes of static inputs referenced by checksums.
+    # Let SQLite include committed changes for live databases and omit their journals.
+    skip = set()
+    for path in databases:
+        journals = {path.with_name(path.name + suffix) for suffix in ("-wal", "-shm", "-journal")}
+        if path == catalogue or not journals.isdisjoint(before):
+            skip.add(path)
+            skip.update(journals)
+
+    def ignore(directory, names):
+        return [name for name in names if Path(directory) / name in skip]
+
+    for tree in TREES:
+        shutil.copytree(ROOT / tree, stage / tree, symlinks=True, ignore=ignore)
+    for path in databases:
+        dest = stage / path.relative_to(ROOT)
+        if path in skip:
+            with (
+                closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as live,
+                closing(sqlite3.connect(dest)) as copy,
+            ):
+                live.backup(copy)
+        with closing(sqlite3.connect(dest.as_uri() + "?mode=ro&immutable=1", uri=True)) as checked:
+            if checked.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                sys.exit(f"Integrity check failed for {path.relative_to(ROOT)}.")
+            if path == catalogue:
+                count = checked.execute("SELECT count(*) FROM voyages").fetchone()[0]
+    if before != inventory():
+        sys.exit("Files in sources/ or data/ changed during staging. Retry the backup.")
+    return count
+
+
 def backup(env):
     with tempfile.TemporaryDirectory(prefix="hakluyt-") as directory:
         stage = Path(directory)
-        before = inventory()
-        for tree in TREES:
-            shutil.copytree(ROOT / tree, stage / tree, symlinks=True)
-        uri = (ROOT / CATALOGUE).as_uri() + "?mode=ro"
-        with (
-            closing(sqlite3.connect(uri, uri=True)) as live,
-            closing(sqlite3.connect(stage / CATALOGUE)) as copy,
-        ):
-            live.backup(copy)
-            if copy.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
-                sys.exit("Catalogue copy failed its integrity check.")
-            count = copy.execute("SELECT count(*) FROM voyages").fetchone()[0]
-        if before != inventory():
-            sys.exit("Source or session files changed during staging. Retry the backup.")
+        count = stage_files(stage)
         print(f"Staged {count} voyages.", flush=True)
         # Temporary absolute paths change on each run. Group by host and tag.
-        restic(env, "backup", "--group-by", "host,tags", "--tag", "hakluyt",
-               "sources", "data", cwd=stage)
+        restic(env, "backup", "--group-by", "host,tags", "--tag", "hakluyt", *TREES, cwd=stage)
 
 
 if __name__ == "__main__":
