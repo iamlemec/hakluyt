@@ -46,7 +46,7 @@ before reusing any coordinates.
 
 ### Historical inventory · 17 December 2026
 
-The two tables below describe the [3,250 gaps](../data/gazetteer/gaps-2026-12-17.csv)
+The two tables below describe the [3,250 gaps](../data/gazetteer/runs/gaps-2026-12-17.csv)
 before `passages1` and `passages2`. Use the categories to interpret evidence.
 Check each call against the current build before assigning work.
 
@@ -292,7 +292,7 @@ all calls for those IDs as extra cases outside the draw. `--exclude RUN`
 skips previous assignments by call in this mode and by label otherwise.
 
 ```sh
-python -m hakluyt.gazetteer prepare refine2 --refine data/gazetteer/gaps-2026-12-17.csv \
+python -m hakluyt.gazetteer prepare refine2 --refine data/gazetteer/runs/gaps-2026-12-17.csv \
   --size 50 --seed 20261217 --control sierra-leone sierra-leone-2
 ```
 

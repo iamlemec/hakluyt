@@ -348,10 +348,15 @@ def _populate(db, rows, gazetteer_path, patches, dates_path):
             readings = dates[vid]
             _require(evidence == Counter((d.event, d.call_no, d.date_text) for d in readings),
                      f"stale date evidence for voyage {vid} in {dates_path}")
-        # Use backported endpoints after checking the original evidence.
+        # Apply reviewed SQLite dates only after checking the original evidence.
         if updates := row.get("catalogue_updates"):
             row = dict(row, **updates)
-            readings = [d for d in readings if d.event + "_date" not in updates]
+            revised = row["catalogue_dates"]
+            replaced = {d[:2] for d in revised}
+            readings = [d for d in readings
+                        if d.event + "_date" not in updates and d[:2] not in replaced]
+            # A withdrawn visit date stays in the notes, outside this passage.
+            readings.extend(d for d in revised if d.value is not None)
         events, span = _timeline(row, readings)
         mapped = 0
         for n, label in enumerate(row["calls"], 1):

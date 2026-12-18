@@ -199,14 +199,19 @@ def _reviewed_catalogue(root, config):
         return rows
     _require(_digest(_targets(rows)) == review["digest"], "changed catalogue evidence")
     by_id = {row["id"]: row for row in rows}
+    dates = review.get("dates", {})
+    _require(isinstance(dates, dict) and dates.keys() <= review["batches"].keys(),
+             "unreviewed voyage in date backport")
     for vid, batch in review["batches"].items():
         row = by_id[int(vid)]
+        # Check revised visit dates and qualified endpoints against the live text.
+        _, row["catalogue_dates"] = columnar.annotations(row, {"dates": dates.get(vid, [])})
         packet = _read(root / str(batch) / "packet.json")
         original = next((t for t in packet["targets"] if t["id"] == row["id"]), None)
         _require(original, f"missing voyage {vid} in batch {batch}")
         # _accepted still verifies the original run and every batch digest.
         row["catalogue_updates"] = {}
-        for field in ("start_date", "end_date", "notes"):
+        for field in ("title", "start_date", "end_date", "outcome", "notes"):
             if row[field] != original.get(field):
                 row["catalogue_updates"][field] = row[field]
                 row[field] = original.get(field)

@@ -42,8 +42,9 @@ after `--out` sets the destination. The builder reads four inputs.
 After a date or gazetteer edit, repeat the build. It needs no network, API key,
 research sessions or previous build. The
 [date conflict report](../data/extraction/hakluyt/date-conflicts.csv)
-stays with the extraction records. The build computes the `date_conflict`
-flag but does not read or regenerate that report.
+records the 13 conflicts found on 15 December 2026, before the
+[catalogue review](../data/extraction/hakluyt/assignment.md#18-december-2026--date-review).
+Each build computes `date_conflict` afresh and leaves the report unchanged.
 
 ### Generated files
 
@@ -190,11 +191,14 @@ builder checks events, call labels and quoted text against the extraction.
 | `calendar` | `Julian` or `Gregorian` where specified. |
 | `text`, `qualifier` | Original wording and any qualification. |
 
-For voyages 9, 8363, 8496, 8795 and 10401, `data/hakluyt.sqlite` supplies
-six corrected endpoints, with explanations in `notes` and citations in
-`references`. The run's `date_backport` entry records the revised catalogue
-digest and each voyage's original batch. The builder checks the catalogue
-and original packets before applying the SQLite corrections.
+The catalogue holds corrected endpoints, explanations in `notes` and
+citations in `references`. The run's `date_backport` entry records the
+revised catalogue digest and each reviewed voyage's original batch.
+The builder verifies the original packets, receipts and CSV before using
+the revised catalogue fields. For visit dates and competing endpoints,
+`date_backport.dates` uses the same readings as a batch annotation, with
+quotes checked against the revised SQLite row. A null date here withdraws
+that event from the timeline while its evidence remains in the catalogue.
 
 After accepting all batches, `python -m hakluyt.extract dates RUN` writes
 `data/gazetteer/dates.csv` and records its path in `run.json`. It refuses
