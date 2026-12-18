@@ -3,6 +3,12 @@
 Hakluyt is a small research catalogue of voyages by water. Keep it easy to
 read, check and maintain.
 
+[Hakviz](/home/doug/mlai/hakviz/README.md) is the map and timeline front end.
+It reads the [offline build](docs/EXTRACTION.md#offline-build) in
+`build/hakluyt/`. Edit [call aliases](docs/GAZETTEER.md#draft-decisions)
+and leave SQLite routes unchanged. For a place research pass, follow the
+[coordinator prompt](prompts/gazetteer_coordinator.md).
+
 ## Be concise
 
 - Lead with the decision or action. Use plain words and short paragraphs.

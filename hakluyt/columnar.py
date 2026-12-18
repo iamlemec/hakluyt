@@ -16,6 +16,9 @@ from .batches import _require, _text, _write
 
 
 PLACES = Path("data/gazetteer/places.csv")
+DATES = PLACES.with_name("dates.csv")
+PLACE_FIELDS = "place_id place_name place_type country longitude latitude location_source notes"
+READING_FIELDS = "voyage_id event call_no label date through calendar text qualifier"
 SUMMARY = ("title", "record_scope", "ship_name", "ship_type", "expedition", "flag",
            "captain", "master", "purpose", "outcome", "collection", "inclusion_note",
            "notes", "references")
@@ -31,6 +34,8 @@ class Reading(NamedTuple):
     hi_key: int | None
     calendar: str | None
     qualifier: str | None
+    value: str | None
+    through: str | None
 
 
 def catalogue(path):
@@ -59,20 +64,20 @@ def _records(path, fields):
 def gazetteer(path, rows):
     """Read geographic places and the scoped identifications beside them."""
     places, aliases = {}, {}
-    fields = "place_id name country feature_type longitude latitude precision location_source notes"
-    for row, where in _records(path, fields):
-        pid, precision = row["place_id"], row["precision"]
+    for row, where in _records(path, PLACE_FIELDS):
+        pid, kind = row["place_id"], row["place_type"]
         lon, lat = row["longitude"], row["latitude"]
         error = f"invalid or duplicate place at {where}"
-        _require(_text(pid) and pid not in places and _text(row["name"]) and _text(row["feature_type"])
-                 and _text(row["location_source"]) and precision in ("site", "area")
-                 and bool(lon) == bool(lat), error)
+        _require(_text(pid) and pid not in places and _text(row["place_name"])
+                 and _text(row["location_source"]) and kind in ("point", "area")
+                 and bool(lon) == bool(lat) and (not lon or kind == "point"), error)
         if lon:
             lon, lat = float(lon), float(lat)
             _require(-180 <= lon <= 180 and -90 <= lat <= 90, error)
         else:
             lon = lat = None
-        places[pid] = (pid, row["name"], precision, lon, lat, row["location_source"])
+        places[pid] = (pid, row["place_name"], kind, row["country"], lon, lat,
+                       row["location_source"], row["notes"])
 
     by_id = {r["id"]: r for r in rows}
     sources = {s for r in rows for s in r["source_dirs"]}
@@ -129,7 +134,7 @@ def _reading(event, n, text, value=None, through=None, style=None, qualifier=Non
         end = _bounds(through, style)
         _require(end and lo is not None and lo <= end[1], "invalid date range")
         hi = end[1]
-    return Reading(event, n, text, lo, hi, style, qualifier)
+    return Reading(event, n, text, lo, hi, style, qualifier, value, through)
 
 
 def _defaults(row):
@@ -194,13 +199,58 @@ def annotations(target, patch):
     return calls, dates
 
 
+def _replace_events(original, replacements):
+    replaced = {d[:2] for d in replacements}
+    return [d for d in original if d[:2] not in replaced] + list(replacements)
+
+
+def date_rows(rows, patches):
+    """One row per reading, including unparsed wording and competing dates."""
+    for row in rows:
+        vid = row["id"]
+        _, readings = annotations(row, patches.get(vid, {}))
+        for d in _replace_events(_defaults(row), readings):
+            label = row["calls"][d.call_no - 1] if d.call_no else ""
+            yield (vid, d.event, d.call_no, label, d.value, d.through, d.calendar,
+                   d.date_text, d.qualifier)
+
+
+def _read_dates(path, rows):
+    by_id = {row["id"]: row for row in rows}
+    dates = defaultdict(list)
+    for item, where in _records(path, READING_FIELDS):
+        vid, event, number = item["voyage_id"], item["event"], item["call_no"]
+        _require(vid.isdecimal() and int(vid) in by_id, f"unknown voyage at {where}")
+        vid = int(vid)
+        calls = by_id[vid]["calls"]
+        if event in ("arrival", "departure"):
+            _require(number.isdecimal() and 1 <= int(number) <= len(calls)
+                     and calls[int(number) - 1] == item["label"], f"stale call at {where}")
+            n = int(number)
+        else:
+            _require(event in ("start", "end") and not number and not item["label"],
+                     f"invalid date event at {where}")
+            n = None
+        style = item["calendar"] or None
+        _require(style in (None, "Julian", "Gregorian"), f"invalid calendar at {where}")
+        text = item["text"]
+        _require(_text(text), f"missing date evidence at {where}")
+        try:
+            reading = _reading(event, n, text, item["date"] or None, item["through"] or None,
+                               style, item["qualifier"] or None)
+        except ValueError as error:
+            raise ValueError(f"{error} at {where}") from error
+        _require(reading not in dates[vid], f"duplicate date at {where}")
+        dates[vid].append(reading)
+    return dates
+
+
 def _timeline(row, readings):
     """Collapse each event for storage, but check timeline conflicts before merging alternatives."""
     defaults = list(_defaults(row))
-    replaced = {d[:2] for d in readings}
-    dates = [d for d in defaults if d[:2] not in replaced] + readings
+    dates = _replace_events(defaults, readings)
     bounded = [d for d in dates if d.lo_key is not None]
-    # A correction replaces computed bounds, never the original wording.
+    # Keep the catalogue wording alongside any additional quotes.
     evidence = defaultdict(list)
     for d in defaults:
         evidence[d.event, d.call_no].append(d.date_text)
@@ -240,8 +290,10 @@ def _timeline(row, readings):
 
 
 SCHEMA = """
-CREATE TABLE places(place_id VARCHAR, name VARCHAR, kind VARCHAR, longitude DOUBLE,
-                    latitude DOUBLE, location_source VARCHAR);
+CREATE TABLE places(place_id VARCHAR, place_name VARCHAR, place_type VARCHAR, country VARCHAR,
+                    longitude DOUBLE, latitude DOUBLE, location_source VARCHAR, notes VARCHAR,
+                    -- Compatibility with the Hakviz version 2 reader. All positions are approximate.
+                    name VARCHAR AS (place_name), kind VARCHAR AS ('area'));
 CREATE TABLE calls(voyage_id BIGINT, call_no INTEGER, label VARCHAR, place_id VARCHAR,
                    match_status VARCHAR, from_previous VARCHAR, suggestion VARCHAR,
                    arrival_min INTEGER, arrival_max INTEGER, arrival_text VARCHAR,
@@ -282,13 +334,24 @@ ORDER BY first_key NULLS LAST, voyage_id
 """
 
 
-def _populate(db, rows, gazetteer_path, patches):
+def _populate(db, rows, gazetteer_path, patches, dates_path):
     places, aliases = gazetteer(gazetteer_path, rows)
+    dates = _read_dates(dates_path, rows) if dates_path else None
     calls, voyages = [], []
     coverage = Counter()
     for row in rows:
         vid = row["id"]
         changes, readings = annotations(row, patches.get(vid, {}))
+        if dates is not None:
+            originals = _replace_events(_defaults(row), readings)
+            evidence = Counter((d.event, d.call_no, d.date_text) for d in originals)
+            readings = dates[vid]
+            _require(evidence == Counter((d.event, d.call_no, d.date_text) for d in readings),
+                     f"stale date evidence for voyage {vid} in {dates_path}")
+        # Use backported endpoints after checking the original evidence.
+        if updates := row.get("catalogue_updates"):
+            row = dict(row, **updates)
+            readings = [d for d in readings if d.event + "_date" not in updates]
         events, span = _timeline(row, readings)
         mapped = 0
         for n, label in enumerate(row["calls"], 1):
@@ -298,7 +361,7 @@ def _populate(db, rows, gazetteer_path, patches):
             ambiguous = change.get("ambiguous") or len(choices) > 1
             pid = specific or (next(iter(choices)) if choices and not ambiguous else None)
             status = "matched" if pid else "ambiguous" if ambiguous else "unresolved"
-            mapped += int(pid is not None and places[pid][3] is not None)
+            mapped += int(pid is not None and places[pid][4] is not None)
             link = change.get("from_previous", "ordered" if n > 1 else None)
             calls.append((vid, n, label, pid, status, link, change.get("suggestion"),
                           *events.get(("arrival", n), NO_DATE), *events.get(("departure", n), NO_DATE)))
@@ -314,7 +377,9 @@ def _populate(db, rows, gazetteer_path, patches):
     for table, records in [("places", list(places.values())), ("calls", calls), ("voyages", voyages)]:
         if records:
             # Bind one array per column to avoid converting a Python object per cell.
-            params = ", ".join(f"unnest(?::JSON::{t}[])" for t in db.table(table).types)
+            # Generated compatibility columns follow the stored fields.
+            types = db.table(table).types[:len(records[0])]
+            params = ", ".join(f"unnest(?::JSON::{t}[])" for t in types)
             columns = [json.dumps(col, ensure_ascii=False) for col in zip(*records)]
             db.execute(f"INSERT INTO {table} SELECT {params}", columns)
         coverage[table] = len(records)
@@ -323,7 +388,7 @@ def _populate(db, rows, gazetteer_path, patches):
     return coverage
 
 
-def build(rows, gazetteer_path, patches, output, run=None):
+def build(rows, gazetteer_path, patches, output, run=None, dates_path=None):
     try:
         import duckdb
     except ImportError:
@@ -334,7 +399,7 @@ def build(rows, gazetteer_path, patches, output, run=None):
         root = Path(tmp) / "extract"
         root.mkdir()
         with closing(duckdb.connect(str(root / "voyages.duckdb"))) as db:
-            coverage = _populate(db, rows, gazetteer_path, patches)
+            coverage = _populate(db, rows, gazetteer_path, patches, dates_path)
             parquet = str(root / "voyages.parquet")
             db.execute(f"COPY ({EXPORT}) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)", [parquet])
             ids = db.execute("SELECT voyage_id FROM read_parquet(?) ORDER BY voyage_id", [parquet])

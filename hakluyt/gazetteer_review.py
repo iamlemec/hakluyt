@@ -6,6 +6,8 @@ from . import geography as geo
 
 def point_allowed(record):
     """Administrative and regional records can support a name only."""
+    if record.get("place_id") and "place_type" in record:
+        return record["place_type"] == "point"
     kind = (record.get("feature") or "").strip().upper()
     return bool(kind) and not (
         kind.startswith(("ADM", "PCL", "RGN", "TERR", "POLITICAL ", "ADMINISTRATIVE "))
@@ -46,8 +48,12 @@ def selections(items, reply):
         point = pick["point"] and point_allowed(record) and bool(geo.coords(record))
         role = geo.intent(item["proposal"]["feature"])
         kind = record.get("feature", "").upper()
-        if role in {"region", "islands"} or kind in {"ISLS", "ARCHIPELAGO", "ISLAND GROUP"} or (
-                role == "anchorage" and kind in {"ISL", "PEN", "ISLAND", "PENINSULA"}):
+        land = kind in {"ISL", "PEN", "ISLAND", "PENINSULA"}
+        if record.get("place_id") and geo.intent(kind) == "island":
+            land = True
+        if (item["proposal"].get("place_type") == "area" or role in {"region", "islands"}
+                or kind in {"ISLS", "ARCHIPELAGO", "ISLAND GROUP"}
+                or (role == "anchorage" and land)):
             point = False
         if record.get("place_id") and bool(geo.coords(record)) != point:
             # Linking a mapped ID would silently put its point back on this call.
@@ -76,14 +82,16 @@ def decisions(packet, items, choices):
         if pick["named"] and not pid:
             source = pick["record"].get("url") or item["source"]
             location = source or "voyage " + keys[0]
-            identity = (location, p["country"], p["feature"], p["name"], pick["point"])
+            # Earlier research packets predate the atlas distinction.
+            kind = p.get("place_type") or ("area" if geo.intent(p["feature"]) in {"region", "islands"} else "point")
+            identity = (location, p["country"], p["feature"], p["name"], kind, pick["point"])
             if identity not in places:
                 pid = f"group-{item['group']}"
                 if not source:
                     citations[pid] = location
                     notes += " Name from the voyage account only. Geographic record unconfirmed."
-                places[identity] = dict(place_id=pid, name=p["name"], country=p["country"],
-                                        feature_type=p["feature"], precision="area", point=pick["point"],
+                places[identity] = dict(place_id=pid, place_name=p["name"], country=p["country"],
+                                        feature=p["feature"], place_type=kind, point=pick["point"],
                                         location_source=location, notes=notes)
             pid = places[identity]["place_id"]
         for key in keys:

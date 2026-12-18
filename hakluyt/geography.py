@@ -138,6 +138,22 @@ def compatible(role, code):
     return False
 
 
+def entries(path):
+    """Stream the tab-delimited GeoNames export, including alternate spellings."""
+    with zipfile.ZipFile(path) as archive, archive.open(path.stem+".txt") as stream:
+        for line in stream:
+            fields = line.decode().split("\t")
+            if len(fields) >= 9:
+                yield fields
+
+
+def record(fields):
+    gid, name, _, _, lat, lon, _, kind, country = fields[:9]
+    return dict(url=f"https://www.geonames.org/{int(gid)}/", name=name, country=country,
+                feature=kind, latitude=float(lat), longitude=float(lon),
+                population=int(fields[14].strip() or 0) if len(fields)>14 else 0)
+
+
 def scan(reference, tasks):
     """Scan each required ZIP once. Keys map to (ISO code, search terms)."""
     files = defaultdict(set)
@@ -152,30 +168,24 @@ def scan(reference, tasks):
         if not path.is_file():
             continue
         wanted = {word for _,word in requests}
-        with zipfile.ZipFile(path) as archive, archive.open(path.stem+".txt") as stream:
-            for line in stream:
-                f = line.decode().split("\t")
-                if len(f) < 9:
-                    continue
-                gid,name,ascii_name,aliases,lat,lon,_,kind,cc = f[:9]
-                # ASCII names already remove diacritics. Fold alternate spellings on demand.
-                forms = {name.casefold(),ascii_name.casefold(),*aliases.casefold().split(",")}
-                matched = forms & wanted
-                if kind in COAST or kind == "STM":
-                    for word in forms:
-                        simple = fold(word)
-                        matched.update({simple, base(simple)} & wanted)
-                elif not matched and (aliases or "-" in name or "'" in name):
-                    matched.update(fold(word) for word in forms if fold_fast(word) in wanted)
-                if not matched:
-                    continue
-                record = dict(url=f"https://www.geonames.org/{int(gid)}/", name=name, country=cc,
-                              feature=kind, latitude=float(lat), longitude=float(lon),
-                              population=int(f[14].strip() or 0) if len(f)>14 else 0)
-                for word in matched:
-                    for code in (cc, "") if cc else ("",):
-                        if (code, word) in requests:
-                            hits[code,word].append(record)
+        for f in entries(path):
+            _, name, ascii_name, aliases, _, _, _, kind, cc = f[:9]
+            # ASCII names already remove diacritics. Fold alternate spellings on demand.
+            forms = {name.casefold(),ascii_name.casefold(),*aliases.casefold().split(",")}
+            matched = forms & wanted
+            if kind in COAST or kind == "STM":
+                for word in forms:
+                    simple = fold(word)
+                    matched.update({simple, base(simple)} & wanted)
+            elif not matched and (aliases or "-" in name or "'" in name):
+                matched.update(fold(word) for word in forms if fold_fast(word) in wanted)
+            if not matched:
+                continue
+            candidate = record(f)
+            for word in matched:
+                for code in (cc, "") if cc else ("",):
+                    if (code, word) in requests:
+                        hits[code,word].append(candidate)
     return hits
 
 

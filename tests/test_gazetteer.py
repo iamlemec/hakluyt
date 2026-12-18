@@ -51,8 +51,8 @@ class ResearchTests(unittest.TestCase):
         self.places = self.root / "places.csv"
         self.aliases = self.root / "aliases.csv"
         self.places.write_text(
-            "place_id,name,country,feature_type,longitude,latitude,precision,location_source,notes\n"
-            "known,Known,,port,1,2,area,atlas,\n")
+            "place_id,place_name,place_type,country,longitude,latitude,location_source,notes\n"
+            "known,Known,point,,1,2,atlas,Port.\n")
         self.aliases.write_text("scope,label,place_id,identification_source,notes\n"
                                 "hakluyt_vol1,Known,known,p. 3,\n")
         root = patch.object(gaz, "ROOT", self.root)
@@ -75,6 +75,64 @@ class ResearchTests(unittest.TestCase):
         patches = {7: {"calls": [{"call_no": 2, "ambiguous": True, "suggestion": "A lead"}]}}
         columnar.build(columnar.catalogue(path), self.places, patches, self.base / "extract")
         return self.cli("prepare", "test", "--size", str(size), "--db", str(self.base / "extract/voyages.duckdb"))
+
+    @unittest.skipUnless(duckdb, "requires the extract extra")
+    def test_expedition_draft(self):
+        self.prepare()
+        db = ["--db", str(self.base / "extract/voyages.duckdb")]
+        ref = self.root / "reference"
+        ref.mkdir()
+        with zipfile.ZipFile(ref / "GB.zip", "w") as z:
+            z.writestr("GB.txt", "42\tIsle\tIsle\tShared\t2.1\t0.9\tT\tISL\tGB\t\n"
+                       "43\tReef\tReef\t\t2.1\t1.1\tT\tRF\tGB\t\n")
+        self.assertEqual(self.cli("queue", *db)[0]["possible_legs"], 3)
+        self.assertEqual(self.cli("voyage", "7", *db)["calls"][1]["suggestion"], "A lead")
+        self.assertEqual(self.cli("call", "7.2", *db)["matches"][0]["call"], "7.3")
+        found = self.cli("find", "Shared", "--country", "GB", *db)["geonames"]
+        near = self.cli("near", "7.1", "--country", "GB", "--feature", "island", "--bearing", "NW", *db)
+        self.assertEqual([r["url"] for r in near["features"]], [found[0]["url"]])
+        evidence = ["--source", "XVI p. 200", "--note", "Shared anchorage", *db]
+        before = self.places.read_bytes(), self.aliases.read_bytes()
+        self.cli("propose", "trip", "7.2", "7.3", "--new", "isle", "--name", "Isle",
+                 "--type", "point", "--country", "GB", "--geonames", "42", *evidence)
+        self.cli("propose", "trip", "7.4", "--defer", *evidence)
+        self.cli("propose", "trip", "7.4", "--place", "isle", *evidence, fails=True)
+        report = self.cli("review", "trip", "--voyages", "7", *db)
+        self.assertEqual(report["assignment"], dict(unidentified=3, proposed=2, deferred=1, remaining=[]))
+        self.assertEqual(report["after"], dict(identified=3, mapped=3, legs=2))
+        self.assertEqual(report["deferred"], ["7.4"])
+        self.assertEqual((self.places.read_bytes(), self.aliases.read_bytes()), before)
+        replace = Path.replace
+
+        def interrupt(path, dest):
+            if dest == self.aliases:
+                raise OSError("interrupted")
+            return replace(path, dest)
+
+        with patch.object(Path, "replace", interrupt):
+            self.assertIn("interrupted", self.cli("apply", "trip", *db, fails=True))
+        self.assertEqual((self.places.read_bytes(), self.aliases.read_bytes()), before)
+        self.cli("apply", "trip", *db)
+        self.assertEqual(gaz._rows(self.places)[-1]["longitude"], "0.9")
+        self.assertEqual([a["scope"] for a in gaz._rows(self.aliases)], ["hakluyt_vol1", "7.2", "7.3"])
+        self.cli("apply", "trip", *db, fails=True)
+
+    @unittest.skipUnless(duckdb, "requires the extract extra")
+    def test_corrections_and_stale_draft(self):
+        self.prepare("Known\nShared\nKnown", size=1)
+        db = ["--db", str(self.base / "extract/voyages.duckdb")]
+        evidence = ["--source", "p. 1", "--note", "Check", *db]
+        coords = ["--coords", "2", "3", "--location-source", "chart"]
+        new = ["propose", "trip", "7.2", "--new", "coast", "--name", "Coast", "--type", "area"]
+        self.cli(*new, *coords, *evidence, fails=True)
+        self.cli(*new, *evidence)
+        report = self.cli("propose", "trip", "--locate", "known", *coords, *evidence)
+        self.assertEqual(report["coordinate_calls"], {"known": ["7.1", "7.3"]})
+        self.assertEqual(report["after"], dict(identified=3, mapped=2, legs=0))
+        self.cli("propose", "trip", "7.3", "--place", "coast", *evidence)
+        self.aliases.write_text(self.aliases.read_text().replace("p. 3", "p. 4"))
+        self.assertIn("changed", self.cli("apply", "trip", *db, fails=True))
+        self.assertEqual(len(gaz._rows(self.places)), 1)
 
     @unittest.skipUnless(duckdb, "requires the extract extra")
     @patch.object(agents, "_post")
@@ -150,7 +208,10 @@ class ResearchTests(unittest.TestCase):
         self.cli("accept", "test")
         self.cli("accept", "test", fails=True)
         self.assertEqual(len(gaz._rows(self.places)), 2)
-        self.assertEqual(gaz._rows(self.places)[-1]["longitude"], "-2.4")
+        added = gaz._rows(self.places)[-1]
+        self.assertEqual((added["place_name"], added["place_type"], added["longitude"]),
+                         ("Harbour", "point", "-2.4"))
+        self.assertTrue(added["notes"].startswith("Port. "))
         aliases = gaz._rows(self.aliases)[1:]
         self.assertEqual([(a["scope"], a["place_id"]) for a in aliases], [("7.2", "harbour"), ("7.4", "known")])
         progress = self.cli("progress", "test")
@@ -167,6 +228,85 @@ class ResearchTests(unittest.TestCase):
         labels = [t["label"] for run in ("test", "next")
                   for t in gaz._read(self.run.parent / run / "1/packet.json")["targets"]]
         self.assertCountEqual(labels, ["Shared", "Other", "Last"])
+
+    def test_place_type_and_optional_coordinates(self):
+        header = self.places.read_text().splitlines()[0]
+        for kind, lon, lat in [("site", "", ""), ("area", "1", "2"), ("point", "", "2")]:
+            with self.subTest(kind=kind, lon=lon):
+                self.places.write_text(f"{header}\nknown,Known,{kind},GB,{lon},{lat},atlas,\n")
+                with self.assertRaisesRegex(ValueError, "invalid or duplicate place"):
+                    columnar.gazetteer(self.places, [])
+
+    @unittest.skipUnless(duckdb, "requires the extract extra")
+    @patch.object(agents, "_post")
+    def test_classify_stages_names_without_overwriting_places(self, post):
+        with self.places.open("a") as f:
+            f.write("road,Old Road,point,GB,,,atlas,Roadstead.\n")
+        original = self.places.read_bytes()
+        preview = self.cli("classify", "atlas", "1")
+        self.assertEqual(preview["tools"], [])
+        post.assert_not_called()
+        post.return_value = message(places=[["known", "Known", "point"], ["road", "Old Roadstead", "point"]])
+        self.cli("classify", "atlas", "--send")
+        self.cli("classify", "atlas", "--send")
+        self.assertEqual(post.call_count, 1)
+        self.assertFalse(post.call_args.args[0]["tools"])
+        self.assertTrue(self.cli("progress", "atlas")["finished"])
+        self.assertEqual(self.places.read_bytes(), original)
+        names = gaz._rows(self.root / "runs/atlas/names.csv")
+        self.assertEqual(names[1], dict(place_id="road", place_name="Old Roadstead", place_type="point"))
+        self.assertEqual(gaz._rows(self.places)[1]["place_name"], "Old Road")
+        self.prepare()
+        with contextlib.closing(duckdb.connect(str(self.base / "extract/voyages.duckdb"), read_only=True)) as db:
+            self.assertEqual(db.execute("SELECT name, place_name, place_type, kind, longitude "
+                                        "FROM places ORDER BY place_id").fetchall(),
+                             [("Known", "Known", "point", "area", 1.0),
+                              ("Old Road", "Old Road", "point", "area", None)])
+        post.return_value = message(places=[["known", "Known", "point"]])
+        self.assertIn("missing", self.cli("classify", "incomplete", "--send", fails=True))
+        self.assertFalse((self.root / "runs/incomplete/names.csv").exists())
+
+    @unittest.skipUnless(duckdb, "requires the extract extra")
+    @patch.object(agents, "_post")
+    def test_refine_samples_calls_and_preserves_matches(self, post):
+        with self.places.open("a") as f:
+            f.write("area,Area,area,GB,,,atlas,Region.\nregion,Region,area,GB,,,atlas,Region.\n")
+        with self.aliases.open("a") as f:
+            f.write("hakluyt_vol1,Area,area,p. 1,\nhakluyt_vol1,Region,region,p. 2,\n")
+        self.prepare("Known\nOther\nArea\nArea\nRegion", size=1)
+        gaps = self.base / "gaps.csv"
+        gaps.write_text("voyage_id,call_no,label,place_id,reason\n"
+                        "7,3,Area,area,Region or coast\n7,4,Area,area,Region or coast\n"
+                        "7,5,Region,region,Region or coast\n")
+        args = ["--db", str(self.base / "extract/voyages.duckdb"), "--refine", str(gaps)]
+        info = self.cli("prepare", "pilot", *args, "--size", "1", "--control", "region")
+        self.assertEqual((info["random_pool"], info["random_calls"], info["control_calls"]), (2, 1, 1))
+        root = self.run.parent / "pilot"
+        packet = gaz._read(root / "2/packet.json")
+        key = packet["targets"][0]["calls"][0]["call"]
+        self.assertEqual(packet["cohort"], "random")
+        self.assertFalse(self.cli("research", "pilot", "2")["network_called"])
+        post.assert_not_called()
+        with self.assertRaisesRegex(ValueError, "different call"):
+            gaz.check(packet, [dict(reading(1, "", [1]), call="7.5")])
+        with self.assertRaisesRegex(ValueError, "repeated original"):
+            gaz.check(packet, [dict(reading(1, "Area", [1]), call=key, place_id="area")])
+        for n, call in enumerate(["7.5", key], 1):
+            post.return_value = message(groups=[dict(reading(1, "", [1]), call=call)])
+            self.cli("research", "pilot", str(n), "--send")
+        self.cli("rank", "pilot")
+        for n in ("1", "2"):
+            self.assertFalse(self.cli("select", "pilot", n, "--send")["network_called"])
+        self.assertEqual(post.call_count, 2)
+        self.assertEqual(self.cli("finish", "pilot")["retained"], 2)
+        retained = gaz._read(root / "checked.json")["retained"]
+        self.assertEqual({a["scope"]: a["place_id"] for a in retained}, {"7.5": "region", key: "area"})
+        self.assertIn("draft only", self.cli("accept", "pilot", fails=True))
+        self.cli("prepare", "remaining", *args, "--all", "--exclude", "pilot")
+        other = gaz._read(self.run.parent / "remaining/1/packet.json")
+        self.assertEqual({key, other["targets"][0]["calls"][0]["call"]}, {"7.3", "7.4"})
+        gaps.write_text(gaps.read_text().replace("7,3,Area,area", "7,3,Area,region"))
+        self.assertIn("stale broad call", self.cli("prepare", "stale", *args, "--all", fails=True))
 
     def test_lookup_limit(self):
         calls = [dict(name="voyage", arguments='{"voyage_id":7}', call_id=str(i)) for i in range(2)]
@@ -199,7 +339,7 @@ class ResearchTests(unittest.TestCase):
 
     def test_untrusted_results(self):
         packet = {"targets": [{"label": "A", "calls": [{"call": "1.1"}]}]}
-        invented = dict(place_id="a", name="A", country="", feature_type="town", precision="area",
+        invented = dict(place_id="a", place_name="A", country="", feature="town", place_type="point",
                         point=True, location_source="https://example.org", notes="candidate")
         for places, decisions in [([invented], [decision("1.1", "a")]), ([], [decision("1.1", "unknown")]),
                                   ([], [decision("1.1", None)] * 2), ([], [decision("2.1", "known")])]:
@@ -213,11 +353,12 @@ class ResearchTests(unittest.TestCase):
         search = dict(type="web_search_call", action=dict(type="search", sources=[dict(url=url)]))
         saved = {"turns": [dict(prompt="packet", response=response(search))]}
         packet = {"targets": [{"label": "The fort", "calls": [{"call": "1.1"}]}]}
-        p = dict(place_id="fort", name="The fort", country="", feature_type="fort", precision="area",
+        p = dict(place_id="fort", place_name="The fort", country="", feature="fort", place_type="point",
                  point=False, location_source=url, notes="Site lost")
         reply = dict(places=[p], decisions=[decision("1.1", "fort")])
         draft = gaz._draft(packet, reply, saved)
         self.assertEqual(draft["places"][0]["latitude"], "")
+        self.assertEqual(draft["places"][0]["place_type"], "point")
         p["point"] = True
         with self.assertRaises(ValueError):
             gaz._draft(packet, reply, saved)
@@ -309,6 +450,7 @@ class ResearchTests(unittest.TestCase):
             # Direct worker replies must not bypass the guard in the selector.
             draft["places"][0]["point"] = True
             checked = gaz._draft(packet, draft, {"turns": []}, local_records=[record])
+            self.assertEqual(checked["places"][0]["place_type"], "area")
             self.assertEqual(checked["places"][0]["latitude"], "")
             self.assertEqual(checked["places"][0]["longitude"], "")
             self.assertEqual(checked["aliases"][0]["scope"], "7.1")
@@ -322,3 +464,13 @@ class ResearchTests(unittest.TestCase):
         draft["places"][0]["location_source"] = "voyage 7.2"
         with self.assertRaises(ValueError):
             gaz._draft(packet, draft, {"turns": []}, name_sources={"group-1": "voyage 7.2"})
+
+    def test_unmapped_port_is_still_a_point(self):
+        packet = dict(targets=[dict(label="Port", calls=[dict(row=1, call="7.1")])])
+        p = dict(reading(1, "Port"), feature="port on the coast", place_type="point")
+        item = dict(group=1, label="Port", proposal=p, records=[], source="")
+        answer = dict(choices=[dict(group=1, record=0, supported=True, point=False, why="No position.")])
+        reply, refs = review.decisions(packet, [item], review.selections([item], answer))
+        row = gaz._draft(packet, reply, {"turns":[]}, name_sources=refs)["places"][0]
+        self.assertEqual(set(row), set(columnar.PLACE_FIELDS.split()))
+        self.assertEqual((row["place_type"], row["longitude"], row["latitude"]), ("point", "", ""))

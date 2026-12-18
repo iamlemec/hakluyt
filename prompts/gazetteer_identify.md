@@ -24,6 +24,10 @@ Return JSON only, {"groups":[...]} covering every target. Each group needs:
   is safe. A nearby port or a whole island cannot identify an unnamed bay.
 - place_id, the supplied reviewed ID only when the historical place and
   feature agree. Otherwise use "". A positive ID reuses its geography.
+- place_type, "point" for a feature that can take a representative marker,
+  including rivers, bays, ports and localities even if coordinates are
+  unknown. Use "area" for countries, regions, long coasts, large islands
+  and dispersed groups, or "" when deferring. Match the type of a reused ID.
 - country, a two-letter modern territory code or "".
 - feature, the actual geographic feature, such as harbour, island, river
   crossing, anchorage, coastal region or town. Distinguish a roadstead from

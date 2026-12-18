@@ -17,7 +17,7 @@ from contextlib import closing
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = Path.home() / ".config/hakluyt/backup.json"
 TREES = ("sources", "data")
-CATALOGUE = "data/voyages.sqlite"
+CATALOGUE = "data/hakluyt.sqlite"
 ENDPOINT = re.compile(r"s3\.([a-z0-9-]+)\.backblazeb2\.com")
 
 
@@ -132,7 +132,7 @@ def backup(env):
     with tempfile.TemporaryDirectory(prefix="hakluyt-") as directory:
         stage = Path(directory)
         count = stage_files(stage)
-        print(f"Staged {count} voyages.", flush=True)
+        print(f"Staged {count} voyages in {CATALOGUE}.", flush=True)
         # Temporary absolute paths change on each run. Group by host and tag.
         restic(env, "backup", "--group-by", "host,tags", "--tag", "hakluyt", *TREES, cwd=stage)
 
@@ -143,8 +143,11 @@ if __name__ == "__main__":
         configure(sys.argv[2])
     elif sys.argv[1:] == ["backup"]:
         backup(settings())
+    elif len(sys.argv) == 4 and sys.argv[1] == "cat":
+        # Restic uses dump for file contents and cat for internal objects.
+        restic(settings(), "dump", "--", sys.argv[2], sys.argv[3])
     elif len(sys.argv) >= 2 and sys.argv[1] in ("init", "snapshots", "ls", "check", "restore"):
         restic(settings(), *sys.argv[1:])
     else:
         sys.exit("Usage: python3 scripts/backup.py configure BUCKET | init | backup | "
-                 "snapshots | ls SNAPSHOT [DIR ...] | check | restore ...")
+                 "snapshots | ls SNAPSHOT [DIR ...] | cat SNAPSHOT FILE | check | restore ...")

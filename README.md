@@ -11,20 +11,22 @@ See [scope and next sources](docs/DATA.md) and the [voyages table](docs/SCHEMA.m
 
 **Ingestion** adds source evidence to SQLite. **Map extraction** reads
 SQLite and builds DuckDB and Parquet files for the map and timeline.
-Give Codex the coordinator prompt. The CLI selects the worker for each stage.
+Give Codex the coordinator prompt. For place research, the coordinator
+chooses targets and delegates to subagents on your Codex plan.
 
 | Task | Coordinator prompt | Worker prompt |
 | --- | --- | --- |
 | Ingest narratives | [ingest_unstructured.md](prompts/ingest_unstructured.md) | [interpret_narrative.md](prompts/interpret_narrative.md) |
 | Ingest structured records | [ingest_structured.md](prompts/ingest_structured.md) | [interpret_structured.md](prompts/interpret_structured.md) |
 | Extract map and timeline data | [extract_coordinator.md](prompts/extract_coordinator.md) | [extract_worker.md](prompts/extract_worker.md) |
-| Research historical names | [gazetteer_coordinator.md](prompts/gazetteer_coordinator.md) | [Identify](prompts/gazetteer_identify.md), [select](prompts/gazetteer_select.md), [audit](prompts/gazetteer_audit.md) |
+| Research missing places | [gazetteer_coordinator.md](prompts/gazetteer_coordinator.md) | [Subagent brief](prompts/gazetteer_coordinator.md#subagent-brief) |
+| Run paid gazetteer batches | [gazetteer_api_coordinator.md](prompts/gazetteer_api_coordinator.md) | [Identify](prompts/gazetteer_identify.md), [select](prompts/gazetteer_select.md), [audit](prompts/gazetteer_audit.md) |
 
 The [offline build](docs/EXTRACTION.md#offline-build) generates
-`build/hakluyt/` from the Hakluyt catalogue, accepted extraction readings
-and live gazetteer. It reuses the paid interpretation. The
-[gazetteer CLI](docs/GAZETTEER.md#research-batches) groups outstanding
-calls by label and adds reviewed places and aliases to CSV.
+`build/hakluyt/` from the Hakluyt catalogue, reviewed extraction,
+[date readings](docs/EXTRACTION.md#date-readings) and live gazetteer.
+The catalogue holds the corrected dates and citations. Edit
+[call aliases](docs/GAZETTEER.md#draft-decisions) to update the map.
 
 ## CLI
 
@@ -38,10 +40,11 @@ python -m hakluyt search hakluyt_vol12 --field source_dirs --limit 10
 ```
 
 `init` creates missing directories and tables and preserves existing rows.
-The default database is `data/voyages.sqlite` relative to the current directory.
-Git ignores it. [Back it up manually](#back-up-the-catalogue) after adding sources.
-Put `--db PATH` before the command
-to use another file.
+The CLI and Python API default to `data/hakluyt.sqlite` relative to the
+current directory. For Dutch-Asiatic Shipping, put `--db data/das.sqlite`
+before the command. For example, `python -m hakluyt --db data/das.sqlite get 553`.
+Git ignores both catalogues. [Back them up manually](#back-up-the-catalogue)
+after adding sources.
 
 Try a fictional voyage in a fresh database. Its first ID will be 1.
 

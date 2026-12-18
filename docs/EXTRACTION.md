@@ -1,9 +1,9 @@
 # Map and timeline extraction
 
 The current Hakluyt map and timeline are in `build/hakluyt/`. Everything
-in that directory is generated. Edit voyage evidence in the
-[SQLite catalogue](SCHEMA.md) and place matches in the
-[live gazetteer](GAZETTEER.md#live-gazetteer).
+in that directory is generated. The [SQLite catalogue](SCHEMA.md) holds
+corrected voyage dates. The gazetteer holds the [original date readings](#date-readings)
+and [place matches](GAZETTEER.md#live-gazetteer).
 
 ## Offline build
 
@@ -22,7 +22,7 @@ use `--out build/hakluyt-next`, check its `build.json`, then replace
 place while a gazetteer run still uses it.
 
 The first `hakluyt` selects the extraction by directory name. The path
-after `--out` sets the destination. The builder reads three inputs.
+after `--out` sets the destination. The builder reads four inputs.
 
 1. `data/extraction/hakluyt/run.json` records the absolute path to the
    **catalogue**, `data/hakluyt.sqlite`. The builder opens it read-only.
@@ -31,13 +31,15 @@ after `--out` sets the destination. The builder reads three inputs.
    are in `data/extraction/hakluyt/N/accepted.json` for batches 1–133.
    The builder checks the catalogue evidence against the run and each
    batch before applying them.
-3. The **live gazetteer** stores places and coordinates in
+3. The run's `dates` field points to the **date readings** in
+   [dates.csv](../data/gazetteer/dates.csv). Use `--dates PATH` to
+   override that path for one build.
+4. The **live gazetteer** stores places and coordinates in
    [places.csv](../data/gazetteer/places.csv) and links historical labels
    to them in [aliases.csv](../data/gazetteer/aliases.csv).
-   To use a different pair, pass
-   `--places PATH` with `aliases.csv` beside the specified places file.
+   With `--places PATH`, the builder looks for `aliases.csv` beside that file.
 
-After a gazetteer edit, repeat the build. It needs no network, API key,
+After a date or gazetteer edit, repeat the build. It needs no network, API key,
 research sessions or previous build. The
 [date conflict report](../data/extraction/hakluyt/date-conflicts.csv)
 stays with the extraction records. The build computes the `date_conflict`
@@ -59,12 +61,12 @@ called `hakluyt1`, so an earlier `build.json` may still show that name.
 ### Baseline without accepted readings
 
 Omitting the run name uses the catalogue and gazetteer alone. For example,
-`python -m hakluyt.extract build --out build/baseline` uses the full
-`data/voyages.sqlite` catalogue. Add `--db data/hakluyt.sqlite` for a
-Hakluyt-only baseline. This skips the accepted visit dates and route flags,
+`python -m hakluyt.extract build --out build/baseline` uses
+`data/hakluyt.sqlite` by default. Add `--db data/das.sqlite` for a DAS
+baseline. This skips the accepted visit dates and route flags,
 so even the same calls and coordinates can produce different map lines.
 
-**15 December 2026 offline baseline.** The full catalogue includes 11,468
+**15 December 2026 offline baseline.** The combined catalogue included 11,468
 voyages and 31,406 calls. Both endpoints are dated on
 8,001 voyages. Another 1,292 have partial dates and 2,175 have no usable bounds.
 Eleven voyages have date conflicts. These figures precede API review.
@@ -109,18 +111,23 @@ marked. Unknown scalar values stay null.
 | | `first_key`, `last_key`, `time_basis`, `date_conflict` (boolean), `call_count`, `mapped_count` |
 | `calls` · `(voyage_id, call_no)` | `label`, `place_id`, `match_status`, `from_previous`, `suggestion` |
 | | `arrival_min`, `arrival_max`, `arrival_text`, `departure_min`, `departure_max`, `departure_text` |
-| `places` · `place_id` | `name`, `kind`, `longitude`, `latitude`, `location_source` |
+| `places` · `place_id` | `place_name`, `place_type`, `country`, `longitude`, `latitude`, `location_source`, `notes`, plus generated `name` and `kind` |
 
 Count voyages before joining calls by `voyage_id`. A fleet counts once.
 Join places by `place_id`. Call numbers start at 1 within each voyage.
 
 ### Locations
 
-Each nonblank route line gives one call. In `places.csv`, give each place
-one ID and cite its geographic evidence in `location_source`. The country
-is a modern locator when applicable. Use `feature_type` for the geographic
-feature and `precision` for `site` or `area`. The latter exports as DuckDB
-`kind` so existing map queries still work.
+Each nonblank route line gives one call. In `places.csv`, give each
+`place_id` a standardized `place_name` and an [atlas type](GAZETTEER.md#atlas-names)
+in `place_type`. Use `country` as a modern locator where applicable.
+Cite the geography in `location_source`. Start `notes` with a brief
+description of the feature and preserve historical readings and uncertainty.
+
+For a `point`, supply both coordinates or leave both blank. Leave them
+blank for an `area`. All coordinates are approximate. For Hakviz, DuckDB
+computes `name` from `place_name` and supplies the constant `kind = 'area'`
+for coordinate precision. Use `place_type` to distinguish points from areas.
 
 In `aliases.csv`, cite the reading of the historical name in
 `identification_source`. Match the original label exactly within a source
@@ -131,18 +138,16 @@ and label must still agree. Check every occurrence before widening the scope.
 
 Conflicting matches and worker flags leave calls `ambiguous` unless a
 specific exception resolves them. Unmatched calls stay `unresolved`.
-Check suggestions against a cited location before adding an alias. Both
-coordinates may be blank. Rebuild after edits without repeating API calls.
+Check suggestions against a cited location before adding an alias.
+Rebuild after edits without repeating API calls.
 
-Use `site` for a specific location and `area` for a broader identification.
 An identified place without coordinates counts as matched. It produces no
-map point and no entry in `unmatched.csv`. For example, the [Hakluyt
-pilot](GAZETTEER.md#first-100-labels) identifies Fort Caroline without assigning a point.
+map point and no entry in `unmatched.csv`. The [coverage report](GAZETTEER.md#live-gazetteer)
+includes these calls, such as Fort Caroline, alongside unidentified calls.
 
 `points` contains mapped visits. `legs` connects call *n* to *n + 1* only
 when both have points and the latter has `from_previous = 'ordered'`.
-A gap, uncertain order or missing point breaks the line. An area at either
-end makes a leg approximate.
+A gap, uncertain order or missing point breaks the line.
 
 ### Dates
 
@@ -152,10 +157,9 @@ and `end_text`. Additional quotes appear on separate lines. Unparsed text
 keeps null bounds. A day has equal bounds. Months and years span their
 first through last day.
 
-Competing readings share one range from the earliest lower bound to the
+Unresolved competing readings share one range from the earliest lower bound to the
 latest upper bound. A search can match the gap between alternatives.
-Individual interpretations, calendars and qualifiers remain in the batch
-receipts. Sort by reported `year * 10000 + month * 100 + day` using
+Sort by reported `year * 10000 + month * 100 + day` using
 astronomical years (1 BCE = 0). These keys support filtering across eras.
 Use calendar arithmetic for elapsed time.
 
@@ -170,6 +174,33 @@ without a usable span.
 Flag reversed endpoints, reversed visits and calls outside the endpoints.
 Keep the readings, omit outlying calls from the span and leave the span
 empty for reversed endpoints.
+
+### Date readings
+
+[dates.csv](../data/gazetteer/dates.csv) preserves the 3,769 original
+Hakluyt readings, including competing dates and unparsed wording.
+Accepted readings replace catalogue defaults for the same event. The
+builder checks events, call labels and quoted text against the extraction.
+
+| Fields | Contents |
+| --- | --- |
+| `voyage_id`, `event` | Voyage ID and `start`, `end`, `arrival` or `departure`. |
+| `call_no`, `label` | One-based call number and exact route label for a visit. Both are empty for voyage endpoints. |
+| `date`, `through` | Date at the supported precision, such as `1516`, `1516-04`, `1492-08-03` or `443 BCE`. The optional range end is inclusive. |
+| `calendar` | `Julian` or `Gregorian` where specified. |
+| `text`, `qualifier` | Original wording and any qualification. |
+
+For voyages 9, 8363, 8496, 8795 and 10401, `data/hakluyt.sqlite` supplies
+six corrected endpoints, with explanations in `notes` and citations in
+`references`. The run's `date_backport` entry records the revised catalogue
+digest and each voyage's original batch. The builder checks the catalogue
+and original packets before applying the SQLite corrections.
+
+After accepting all batches, `python -m hakluyt.extract dates RUN` writes
+`data/gazetteer/dates.csv` and records its path in `run.json`. It refuses
+to overwrite an existing file. Use `--out PATH` for another extraction.
+Runs without a configured CSV use their accepted readings directly.
+Baseline builds use the catalogue alone for dates.
 
 ## Batched interpretation
 
@@ -209,8 +240,9 @@ Changed packet evidence or missing receipts block the reviewed build.
 
 ## Cost estimate
 
-**Budget about $21 for one full interpretation with corrections.** Offline
-builds cost $0 in API calls. No paid pilot has been run for this estimate.
+For the [default Hakluyt catalogue](#hakluyt-only), budget about $5.58
+with corrections. The estimate below covers the combined catalogue.
+Offline builds cost $0 in API calls.
 
 On 15 December 2026 the eight-voyage pilot plus batches of up to 25 gave
 460 requests. Counting packet and instruction text locally with
@@ -239,8 +271,8 @@ coordinator work and any external place research.
 
 The 15 December 2026 subset `data/hakluyt.sqlite` contains the 3,301
 voyages attested by volumes I–XVI, including 20 also attested by DAS.
-For a new run, use `--db data/hakluyt.sqlite` with `estimate` and the
-initial `prepare`. Choose a fresh run name.
+`estimate` and the initial `prepare` use this catalogue by default.
+To select a different catalogue, pass `--db PATH` to both commands.
 
 The same batch sizes give 133 requests and 538,868 locally counted input
 tokens. At 100 output tokens per voyage, allow **$4.65 for the first pass

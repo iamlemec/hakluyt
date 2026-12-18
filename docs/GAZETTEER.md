@@ -2,66 +2,315 @@
 
 ## Live gazetteer
 
-On 16 December 2026 the first full run joined the pilot and two smaller
-accepted batches in [places.csv](../data/gazetteer/places.csv) and
-[aliases.csv](../data/gazetteer/aliases.csv).
+**Hakviz maps 4,726 of 6,187 calls (76.4%) after [passages2](../data/gazetteer/drafts/passages2-review.md).**
+The [offline build](../build/hakluyt/build.json) covers *Principal Navigations*,
+volumes I–XVI. All points represent approximate areas. Calls include
+repeat visits and separate ships in a fleet.
 
-| Stage | Place records | Aliases | Identified calls | Mapped calls |
-| --- | ---: | ---: | ---: | ---: |
-| First 100 labels | 69 | 104 | 502 | 357 |
-| After both additional batches | 73 | 190 | 588 | 442 |
-| After the full run | 1,405 | 4,411 | 4,809 | 2,875 |
+| Call result | Calls | Share | Place IDs |
+| --- | ---: | ---: | ---: |
+| Point with coordinates | 4,726 | 76.4% | 1,281 |
+| Point without coordinates | 443 | 7.2% | 182 |
+| Area | 689 | 11.1% | 224 |
+| No accepted identification | 329 | 5.3% | — |
 
-The [reviewed full run](../data/gazetteer/runs/full1/revision/README.md)
-added 1,332 records and reused 49 existing places. Each new alias applies
-to one call. The [ID table](../data/gazetteer/runs/full1/revision/promoted.csv)
-links local draft IDs to permanent IDs. Distinct draft records remain
-separate even where names coincide. Alias notes flag the 25 provisional
-points and 53 name-only calls among the [open questions](../data/gazetteer/runs/full1/revision/follow-up.csv).
-The other 22 calls in that review remain unidentified.
+Of 3,301 voyages, 1,981 have points for all (1,540) or some (441) calls.
+Another 518 have calls but no points, and 802 have no recorded calls.
+The build counts 2,384 ordered legs on 913 voyages. Of these, 100 share
+one marker at both ends, as when two banks use the same river point.
+Another 1,172 ordered pairs lack a point at one or both ends. The remaining
+132 have a gap or uncertain order.
 
-Of 6,187 calls, 1,934 have an identification without a point and 1,378
-remain unmatched under 986 labels. The map has 1,516 voyages with points
-and 938 legs. Comparing with the prior build confirmed that every earlier
-match, voyage, date and call sequence was preserved.
+## Atlas names
 
-The [original run report](../data/gazetteer/runs/full1/results.md) and
-its scripts document the historical draft. They depend on the retired
-trial code and an earlier build. The current map uses the live CSVs.
+[places.csv](../data/gazetteer/places.csv) holds one row per `place_id`,
+including the standardized `place_name` and `place_type`. Historical call
+labels link to these IDs through [aliases.csv](../data/gazetteer/aliases.csv).
+A `point` can use a representative marker, including most rivers, bays,
+estuaries, localities and smaller islands. An `area` spans a country,
+region, long coastline, large island or dispersed group. For example,
+Sierra Leone Coast is an area and Sierra Leone River Estuary is a point.
+Type alone gives no assurance that the site can be located.
+
+Join by ID. The first naming pass found [95 names](../data/gazetteer/runs/atlas1/duplicates.csv)
+across multiple IDs. [Nine](../data/gazetteer/runs/atlas1/shared-names.csv)
+had both mapped and unmapped calls. Check the feature and evidence
+before reusing any coordinates.
+
+## Why points are missing
+
+**1,132 of the 1,461 unmapped calls already have a place ID.** Use the
+[route query](#rank-gaps-by-route) to find them. The other 329 appear in
+[unmatched.csv](../build/hakluyt/unmatched.csv) under 263 labels, with
+252 calls flagged `ambiguous` and 77 `unresolved`.
+
+### Historical inventory · 17 December 2026
+
+The two tables below describe the [3,250 gaps](../data/gazetteer/gaps-2026-12-17.csv)
+before `passages1` and `passages2`. Use the categories to interpret evidence.
+Check each call against the current build before assigning work.
+
+| What the record supports | Calls without points | Examples |
+| --- | ---: | --- |
+| Country, region or stretch of coast | 478 | England (130), Spain (40) |
+| Island or group without a narrower call | 239 | Iceland (43), Canary Islands (16) |
+| Extended waterway or route without a fixed stop | 153 | St. Johns River (19), Río de la Plata (15) |
+| Locality known, position within it unspecified | 293 | Tagrin (7), Cedros Island shore (5) |
+| Historical site uncertain, disputed or shifted | 365 | Fort Caroline (44), Orwell Wands (13) |
+| Specific feature lacks a suitable point record | 396 | Texel Roads (20), Point Icacos (13) |
+| No ID, descriptive label or nearby landmark only | 1,024 | Island three miles from Bantam (4) |
+| No ID, named or proposed feature unconfirmed | 302 | Frisland (9), Alcatrarsa (6) |
+
+The inventory counts each unmapped call once. Reasons are judgments based
+on the feature and notes for each [place ID](../data/gazetteer/places.csv).
+Where several apply, the table gives the main one. The last two rows
+describe labels without IDs. Even an unnamed landing can mention a known region.
+Use voyage and call number to check the [original readings](../data/gazetteer/runs/full1/calls.csv)
+and `review_row` for [later decisions](../data/gazetteer/runs/full1/revision/reviewed.csv).
+
+### Where to look
+
+These seven modern countries accounted for 923 of the 1,924 identified
+calls without points in the 17 December inventory. It combined country
+names and codes.
+
+| Country | Mapped | Name only | Most common reason for missing points |
+| --- | ---: | ---: | --- |
+| United Kingdom | 496 | 251 | Region or coast (151) |
+| United States | 92 | 179 | Historical location uncertain (105) |
+| Canada | 84 | 133 | No suitable point record (65) |
+| Spain | 219 | 96 | Region or coast (54) |
+| Venezuela | 42 | 93 | Historical location uncertain (39) |
+| Mexico | 70 | 88 | Local position unspecified (32) |
+| Russia | 109 | 83 | No suitable point record (59) |
+
+For calls without IDs, look by voyage or volume (`source_dirs`).
+Ulloa’s two routes (8505 and 8506) lacked points for 68 of 74 calls
+in the inventory. After passages2 only ten lack points.
+
+## What works
+
+- **Look beyond unmatched labels.** In [passages2](../data/gazetteer/drafts/passages2-review.md),
+  904 of the 1,362 calls that gained coordinates already had an ID.
+  Compare accounts of the same passage. Four craft on Ralegh’s 1595
+  expedition (10882–10885) went from 13 to 66 mapped calls out of 74.
+- **Track each vessel.** [Ingram](../sources/hakluyt_vol11/principal-navigations-vol-11.txt#L12158)
+  says the Richard of Arundell stayed outside the Benin bar (`101.9`).
+  The pinnace and ship’s boat continued upriver to Goto (`102.7` for
+  the pinnace). Look for transfers, separations and reunions before
+  sharing a call across a fleet.
+- **Test the strongest rival against the route.** For [Muskle Cove](../data/gazetteer/drafts/passages2.json#L6133),
+  the next run was ten leagues northwest by west. From modern Mussel Bay
+  the next stop lay only 3½ nautical miles east. All three ships kept the
+  historical name and lost the misleading marker. Record what would
+  distinguish the remaining candidates.
+- **Check the original wording.** On 8499 and 8832, Xalisco was the
+  [next stop](../sources/hakluyt_vol16/principal-navigations-vol-16.txt#L16891)
+  after Acapulco. [Batch 452](../data/gazetteer/runs/full1/452/proposals.json)
+  also missed the explicit [Ulloa departure](../sources/hakluyt_vol14/principal-navigations-vol-14.txt#L12235)
+  and [Gualle return](../sources/hakluyt_vol14/principal-navigations-vol-14.txt#L14458).
+  If a number or direction decides the case, compare the scan and other
+  editions. For [8836 and 8837](../data/gazetteer/drafts/passages2.json#L11862)
+  the English and Portuguese texts differ by eight degrees of latitude.
+- **Match the feature.** A town can represent an ordinary port call.
+  Texel Roads needed evidence for the anchorage offshore. Its point
+  serves 20 calls. Fort Caroline still lacks a secure site for 45 calls.
+  Its modern memorial cannot locate the original fort.
+- **Keep identity and coordinates separate.** Cite the reading in
+  [aliases.csv](../data/gazetteer/aliases.csv) and the geography in
+  [places.csv](../data/gazetteer/places.csv). Follow the
+  [scope rules](EXTRACTION.md#locations). Check [earlier open questions](../data/gazetteer/runs/full1/revision/follow-up.csv)
+  against the live aliases.
+
+**Sierra Leone** and **Sierra Leona** illustrate the value of local clues.
+Of 59 calls after passages2, 26 map to Kroo Bay and 25 to the estuary,
+including all six labelled exactly “Sierra Leone”. The
+[account](../sources/hakluyt_vol14/principal-navigations-vol-14.txt#L8604)
+and [sailing directions](../sources/hakluyt_vol16/principal-navigations-vol-16.txt#L2663)
+support the haven. Three calls map to the Banana Islands and one to
+Cape Mount Bay. Four remain without points.
+
+The [refinement pilot](../data/gazetteer/runs/narrow1/results.md) identified
+the estuary for the Clifford and Red Dragon. Only **1 of 50** random broad
+calls yielded a point, Saut Maripa at `8537.2`.
+
+## Expedition research
+
+Give Codex the [research coordinator prompt](../prompts/gazetteer_coordinator.md).
+It chooses targets, sends fresh subagents to research them on your Codex
+plan and collects their findings in one draft for review. The
+[three-expedition pilot](../prompts/gazetteer_expeditions.md)
+[identified 52 of 68 calls](../data/gazetteer/drafts/expeditions1.json).
+
+Run these offline commands from the repository root with the
+[current build](EXTRACTION.md#offline-build).
+
+```sh
+gazetteer() { .venv/bin/python -m hakluyt.gazetteer "$@"; }
+gazetteer queue --limit 10
+gazetteer voyage 9
+gazetteer call 9.8
+gazetteer call 9.16 --find "south of Baya"
+gazetteer find Gorriti --country UY
+gazetteer near 9.7 --km 30 --feature island --bearing NW
+```
+
+- `queue` groups by expedition, falling back to individual voyages.
+  `possible_legs` assumes every unidentified call gains a point. Repeated
+  labels break ties. The count includes adjacent gaps only once.
+- `voyage` lists the route, fleet and source ranges. `call` adds nearby
+  calls, parallel readings, source excerpts and prior research. Matches
+  are leads. One inventory section can contain unrelated voyages.
+  Try `--find` with period spellings and check the cited text directly.
+- `find` searches live names, IDs and aliases. For GeoNames it searches
+  the specified country archive or falls back to `cities5000.zip`.
+  `near` takes a mapped call or place ID. It searches one country archive,
+  using the anchor's two-letter code unless you give `--country`. Repeat
+  across borders. Both accept `--feature` to filter GeoNames. Bearings run
+  clockwise from north, with a default tolerance of 22.5 degrees.
+
+### Check earlier decisions
+
+`call` shows live aliases and earlier batch research. Local deferrals
+stay in the [draft files](../data/gazetteer/drafts/). Search by exact
+call number before repeating a search. For example, with `jq` installed,
+this finds both reviews of Candish’s unnamed harbour.
+
+```sh
+jq --arg id 8644.13 '.decisions[] | select((.calls // []) | index($id)) |
+  {file: input_filename, source, note}' data/gazetteer/drafts/*.json
+```
+
+After passages2, all 125 unidentified calls adjacent to a mapped call
+in confirmed order already had a cited deferral. Give the next researcher
+the strongest rival and the missing evidence, such as a bearing, a
+different ship’s journal or a chart predating a change of channel.
+
+### Rank gaps by route
+
+`queue` covers calls without an ID. For identified points, run this query
+on `build/hakluyt/voyages.duckdb` read-only. It counts only ordered links
+to neighbours already mapped. Change `'point'` to `'area'` to find broad
+readings worth narrowing one call at a time. The example is one call
+to start with. Check all visits before changing shared coordinates.
+
+```sql
+WITH route AS (
+  SELECT c.*, p.place_type, p.longitude,
+         lag(p.longitude) OVER w AS prev_lon,
+         lead(p.longitude) OVER w AS next_lon,
+         lead(c.from_previous) OVER w AS next_order
+  FROM calls c LEFT JOIN places p USING (place_id)
+  WINDOW w AS (PARTITION BY voyage_id ORDER BY call_no)
+)
+SELECT place_id, count(*) AS visits,
+       countif(from_previous = 'ordered' AND prev_lon IS NOT NULL)
+       + countif(next_order = 'ordered' AND next_lon IS NOT NULL) AS possible_legs,
+       min(voyage_id || '.' || call_no) AS example
+FROM route
+WHERE place_type = 'point' AND longitude IS NULL
+GROUP BY place_id
+ORDER BY possible_legs DESC, visits DESC, place_id
+LIMIT 10
+```
+
+For example, [Ocaywita](../sources/hakluyt_vol15/principal-navigations-vol-15.txt#L320)
+and [Murrecotima](../sources/hakluyt_vol15/principal-navigations-vol-15.txt#L421)
+each sit between mapped stops on four craft. For Ocaywita, identifying
+the preceding river Europa would help distinguish two reaches. For
+Murrecotima, look for an early chart of the islands near the Caroní.
+The modern channels may have shifted.
+
+### Draft decisions
+
+**Keep the SQLite route verbatim.** Each nonblank line of `voyages.route`
+is a call, numbered from 1. Changing a spelling or reordering calls can
+invalidate the reviewed extraction and existing aliases. Leave
+`data/hakluyt.sqlite`, `data/das.sqlite` and source databases alone.
+
+In [aliases.csv](../data/gazetteer/aliases.csv), a `scope` of
+`voyage_id.call_no` plus the exact `label` takes precedence over
+[source defaults](EXTRACTION.md#locations). For example, the Bark
+Clifford's eighth call still reads “Greene Island” in SQLite. The alias
+for `9.8` links that label to `isla-gorriti`. A separate alias covers
+`8664.8` on the Red Dragon. Hakviz gets the name Isla Gorriti and its
+coordinates from one row in [places.csv](../data/gazetteer/places.csv)
+via the offline build. Other uses of the label are unaffected.
+
+Use `propose` to record decisions in `data/gazetteer/drafts/NAME.json`.
+It takes the label from the call and preserves the prior reading when
+replacing an alias. Use one fresh draft name for the whole run. Substitute
+the actual call, place ID, citation and note in this example.
+
+```sh
+gazetteer propose NAME VOYAGE.N --place ID --source "Citation" --note "Evidence and uncertainty"
+gazetteer review NAME --voyages VOYAGE --details
+```
+
+Every decision needs `--source` and `--note`. Use `--place ID` to link or
+correct specific calls, `--new ID` to create and link a place, or `--defer`
+to leave the calls unchanged. Supply `--type area` or `--type point` and
+`--name` for new places. Coordinates are optional for points.
+
+To add or correct coordinates for **all calls sharing a point**, omit
+call numbers and use `--locate ID`. Use `--geonames NUMBER` with a country
+archive or `--coords LON LAT --location-source CITATION`. Inspect
+`coordinate_calls` for effects on other voyages. If the evidence narrows
+only some calls, relink those calls instead. For example, `9.6` and
+`8664.6` now link “Sierra Leona” to `sierra-leone-estuary`. The broader
+Sierra Leone Coast record remains an area without coordinates.
+
+Read the draft and check `review` before publishing. To revise a decision,
+edit its entry in the draft and repeat `review`. Keep inputs fixed.
+Only `gazetteer apply NAME` publishes this draft to the live CSV pair.
+After approval and publication, [refresh the build](EXTRACTION.md#offline-build).
 
 ## Research batches
 
-Use the [coordinator](../prompts/gazetteer_coordinator.md) and the
-[gazetteer CLI](../hakluyt/gazetteer.py) from the repository root.
-Start with the [current map build](EXTRACTION.md#offline-build).
-Keep the extract and live CSVs unchanged during research.
+For existing IDs, `python -m hakluyt.gazetteer classify atlas2 1` previews
+the first batch of the [naming pass](../prompts/gazetteer_classify.md).
+Use a fresh run name. Omit the batch number to process all places and
+add `--send` for paid requests without lookups. Review the resulting
+`names.csv` in the run directory. Apply approved names and types by
+`place_id` in `places.csv`, then [rebuild](EXTRACTION.md#offline-build).
 
-### Prepare and preview offline
+Use the [paid API coordinator](../prompts/gazetteer_api_coordinator.md)
+with a fresh run name and the [current build](EXTRACTION.md#offline-build).
+Keep inputs fixed.
+By default the CLI researches unidentified calls, sampling 100 labels
+absent from live aliases, up to five per batch. Use `--all` to include
+deferred calls and known spellings.
 
 ```sh
 python -m hakluyt.gazetteer prepare research1 --size 5
 python -m hakluyt.gazetteer research research1 1
 ```
 
-Use a fresh run name. The default input is `build/hakluyt/voyages.duckdb`.
-Pass `--db PATH` to `prepare` to choose another build.
+To [refine](../prompts/gazetteer_refine.md) broad matches without points,
+sample **calls** from the first three gap categories. `--control` reserves
+all calls for those IDs as extra cases outside the draw. `--exclude RUN`
+skips previous assignments by call in this mode and by label otherwise.
 
-- The default sample draws 100 unmatched Hakluyt labels absent from the
-  live aliases. Use `--size N` and `--seed N` to change the draw.
-- `--all` includes every unmatched Hakluyt call, even a previous deferral
-  or a spelling already identified elsewhere. Identified calls without a
-  point stay identified.
-- `--exclude RUN [RUN ...]` skips labels assigned to those runs.
-  Each batch keeps all unmatched calls for up to five labels together.
+```sh
+python -m hakluyt.gazetteer prepare refine2 --refine data/gazetteer/gaps-2026-12-17.csv \
+  --size 50 --seed 20261217 --control sierra-leone sierra-leone-2
+```
 
-### Research and check
+Use the chosen run name throughout. Every proposed refinement gets an
+audit. **Stop at `finish` for refinements.** Check `previous_id` and
+`result` in `calls.csv`. A retained call keeps its original ID.
 
-Only `research`, `select` and `audit` can send paid requests. They use
-`gpt-6-luna` and require `--send` and `OPENAI_API_KEY` to do so.
-Omit `--send` to preview new requests.
-Each stage reuses completed sessions. Give batch numbers after the run
-name to limit a stage, or omit them for all batches. The default is four
-concurrent sessions. Set `--workers N` to change it.
+[Ranking](../hakluyt/geography.py) uses reviewed places and [GeoNames](https://download.geonames.org/export/dump/)
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Keep country
+archives such as `GB.zip`, the fallback `cities5000.zip` and the optional
+[Natural Earth coastline](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_coastline.geojson)
+in `data/gazetteer/reference/`. The [selector](../prompts/gazetteer_select.md)
+judges identity and point separately. Python takes coordinates only from
+the chosen record.
+
+Only `classify`, `research`, `select` and `audit` can send paid requests. They require
+`--send` and `OPENAI_API_KEY`. Omit `--send` to preview. Give batch numbers
+after the run name to limit a stage. Audit batches have separate numbers.
 
 ```sh
 python -m hakluyt.gazetteer research research1 --send
@@ -71,271 +320,11 @@ python -m hakluyt.gazetteer audit research1 --send
 python -m hakluyt.gazetteer finish research1
 ```
 
-1. The [reader](../prompts/gazetteer_identify.md) checks historical
-   spellings against the route, assigned voyages, Hakluyt texts and web
-   evidence. Different calls can support different readings of one label.
-2. [Local lookup](../hakluyt/geography.py) offers matching reviewed
-   places and ranks [GeoNames records](https://download.geonames.org/export/dump/) by
-   spelling, feature, population, coast and neighbouring calls.
-   Put country files such as `GB.zip` and the fallback `cities5000.zip`
-   in `data/gazetteer/reference/` before ranking. Keep the archives intact.
-   The optional [Natural Earth coastline](https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_10m_coastline.geojson)
-   goes beside them as `ne_10m_coastline.geojson`. Missing files limit
-   the available candidates and checks. See the
-   [GeoNames attribution terms](https://download.geonames.org/export/dump/readme.txt).
-3. The [selector](../prompts/gazetteer_select.md) chooses a numbered record
-   and assesses its point separately. Python supplies coordinates from
-   that record. A web citation alone can support a name.
-4. After all selections, the [checks](../hakluyt/gazetteer_review.py)
-   compare features, names and points across batches. A
-   [fresh reader](../prompts/gazetteer_audit.md) checks flagged groups
-   against the accounts. Audit batches have their own numbers.
-5. `finish` verifies the original calls, replies, citations, IDs and
-   coordinates. It writes a draft and leaves the live CSVs unchanged.
-
-Use `python -m hakluyt.gazetteer progress research1` for coverage, usage
-and interrupted sessions. The [worker limits](../hakluyt/gazetteer_workers.py)
-apply per session. Check actual charges before retrying an interrupted
-request with, for example, `research research1 1 --retry --send`.
-To correct an invalid reply before the next stage, use
-`research research1 1 --correction fix.md --send`. This requests one
-complete replacement answer using the same evidence. Both options also
-work for `select` and `audit`.
-
-### Review and publish
-
-In `data/gazetteer/runs/research1/`, read `calls.csv` for the evidence,
-audit changes and remaining warnings. `warnings.json` lists the original
-audit reasons. `checked.json` contains proposed places, aliases and
-deferrals. Check homonyms, reused IDs, competing points and uncertain sites.
-Leave the run as a draft if it still needs changes.
-
-Once the whole draft is approved, run
-
-```sh
-python -m hakluyt.gazetteer accept research1
-```
-
-`accept` reconstructs the draft from saved sessions, checks it against the
-reviewed files and validates both CSVs together before appending records.
-New aliases apply only to the specified voyage and call. Deferrals get no
-alias. If writing the pair was interrupted, repeat `accept`. A completed
-run has an `accepted.json` receipt. [Refresh the map](EXTRACTION.md#offline-build)
-before preparing another run.
-
-## First 100 labels
-
-On 15 December 2026, I reviewed 100 distinct labels covering 550 calls
-on 454 voyages. I identified 502 calls. Of those, **357 have an approximate
-point** and 145 have a name only. The remaining 48 lack a secure identification.
-
-The pilot added 69 records to [places.csv](../data/gazetteer/places.csv).
-[Aliases](../data/gazetteer/aliases.csv) recorded the evidence for 104 matches
-by scope, including 70 individual call decisions. One alias can cover many calls.
-See [how matches work](EXTRACTION.md#locations).
-
-| Sample | Labels | All calls identified | Some identified | None identified | Calls | Identified calls | With points |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Random, one call | 53 | 32 | 0 | 21 | 53 | 32 | 17 |
-| Random, 2–4 calls | 21 | 15 | 0 | 6 | 58 | 43 | 28 |
-| Random, 5+ calls | 6 | 6 | 0 | 0 | 61 | 61 | 61 |
-| Deliberate cases | 20 | 17 | 2 | 1 | 378 | 366 | 251 |
-| Total | 100 | 70 | 2 | 28 | 550 | 502 | 357 |
-
-Only the random sample should inform estimates. **53 of 80** labels could
-be identified and **33 of 80** could be mapped. The six frequent labels
-are too few to predict coverage of all frequent calls reliably.
-
-## Selection and evidence
-
-I counted exact labels in the original reviewed Hakluyt extraction,
-including previously mapped calls. I ignored earlier place IDs and coordinates.
-The 6,187 calls contain 2,886 labels. Of these, 1,901 occur once, 781 occur
-2–4 times and 204 occur at least five times. To repeat the draw, use one
-Python `random.Random(20261215)` and call `sample(sorted(labels), n)` on
-each group in that order with sizes 53, 21 and 6. The 20 deliberate cases
-below were chosen separately. None overlapped the draw.
-
-I checked each occurrence against its voyage and route, then used the
-accounts, editorial notes and geographic records to resolve names. An
-extraction suggestion alone was insufficient. References use Hakluyt,
-*Principal Navigations*, ed. Edmund Goldsmid. Line numbers refer to the
-local working texts in `sources/hakluyt_volN/principal-navigations-vol-N.txt`.
-Voyage IDs refer to the catalogue, where the references field gives the
-full source citations. A decimal separates the voyage ID and call number.
-
-[GeoNames](https://download.geonames.org/export/dump/readme.txt)
-provided the geographic records for 65 places, including all 47 with
-coordinates. Points are WGS84, rounded to three decimal places and
-marked as areas. Use the notes to judge their extent. GeoNames data
-is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-The other four records rely on historical or archaeological evidence.
-The NGA World Port Index download returned HTTP 503, so its coverage
-could not be compared.
-
-### Automatic matching
-
-I compared the complete label, using Unicode case folding only, against
-the name, ASCII name and alternate names in the worldwide GeoNames
-[cities5000 file](https://download.geonames.org/export/dump/cities5000.zip).
-Counting distinct record IDs gave 85 labels with no candidate, eight with
-several and seven with one. Of the seven, only Astracan, Ceuta and The
-Groyne returned the same feature as the review.
-
-- Zante and Chio returned towns. The accounts also refer to the islands.
-- Orkney returned [a South African town](https://www.geonames.org/967476/).
-  The chronicle takes Magnus from Norway through the Scottish islands.
-- Bayona returned [Bayonne in France](https://www.geonames.org/3034475/).
-  Drake’s party was near Vigo in Galicia.
-
-Use the cities file for candidates. Check the feature and the route before
-assigning any coordinates. No automatic matches were accepted without review.
-
-### Effort and cost
-
-The first ten labels accounted for 234 calls. The recurring work was checking
-which voyages shared the same event, especially fleets. Historic spellings
-sometimes needed only an editorial note. Disputed islands and unnamed
-anchorages remained open even after checking the route. I did not time
-individual cases or run a separate paid API batch. The map extraction’s
-token totals cannot price geographic research.
-
-## Decisions
-
-Counts include repeat visits. The last column lists the supported places
-and explains any remaining calls. For the geographic sources and the
-full reasoning on each accepted identification, use the two CSVs above.
-
-### First ten cases
-
-| No. | Original label | Calls | Identified | Points | Decision |
-| ---: | --- | ---: | ---: | ---: | --- |
-| 1 | Falmouth | 17 | 17 | 17 | Falmouth Haven. |
-| 2 | Plymmouth | 12 | 12 | 12 | Plymouth. |
-| 3 | Astracan | 27 | 27 | 27 | Astrakhan. |
-| 4 | Fort Caroline | 36 | 36 | 0 | Fort Caroline. |
-| 5 | Roanoak | 20 | 20 | 20 | Roanoke Island. |
-| 6 | Cape Verde | 16 | 14 | 13 | Cap-Vert (13), Cabo Verde islands (1). 8762.2 and 10983.2 lack a secure choice between the mainland and the islands. (XVI p. 314 lines 14851–14854 and XV p. 131 lines 5761–5764.) |
-| 7 | Cartagena | 12 | 11 | 11 | Cartagena de Indias. 11181.1 probably means the Indies, but the Potosí letter reports a fleet without an itinerary. (XV p. 324 lines 15079–15082.) |
-| 8 | Santa Cruz | 7 | 7 | 7 | Agadir (4), Saint Croix (3). |
-| 9 | Frisland | 9 | 0 | 0 | The Zeno narrative describes a phantom island. See [Library of Congress](https://blogs.loc.gov/maps/2019/10/the-mysterious-island/). (XII pp. 274–292 lines 10296–10942.) |
-| 10 | England | 78 | 78 | 0 | England. |
-
-### Other deliberate cases
-
-| No. | Original label | Calls | Identified | Points | Decision |
-| ---: | --- | ---: | ---: | ---: | --- |
-| 11 | Bristol | 8 | 8 | 8 | Bristol. |
-| 12 | Plimmouth | 26 | 26 | 26 | Plymouth. |
-| 13 | Wocokon | 14 | 14 | 14 | Ocracoke Island. |
-| 14 | Port Desire | 17 | 17 | 17 | Puerto Deseado. |
-| 15 | Zante | 15 | 15 | 15 | Zakynthos. |
-| 16 | San Juan de Ulúa | 16 | 16 | 16 | San Juan de Ulúa. |
-| 17 | Rio de Ienero | 14 | 14 | 14 | Guanabara Bay. |
-| 18 | Charles-fort | 11 | 11 | 11 | Charlesfort. |
-| 19 | Chio | 9 | 9 | 9 | Chios. |
-| 20 | Messana (Messina) | 14 | 14 | 14 | Messina. |
-
-### Random sample with one call
-
-| No. | Original label | Calls | Identified | Points | Decision |
-| ---: | --- | ---: | ---: | ---: | --- |
-| 21 | Joppa (Ioppen/Iaphet) | 1 | 1 | 1 | Jaffa. |
-| 22 | Carichij | 1 | 1 | 1 | Kharg. |
-| 23 | Our Ladie of Holland anchorage | 1 | 0 | 0 | A roadstead before Goldmore Gate on the way to Orwell. No secure identification of the sailing mark. (III lines 7501–7505.) |
-| 24 | Halabolina harbour, Ramea | 1 | 1 | 1 | Havre aux Basques. |
-| 25 | Point Looke out shoals | 1 | 0 | 0 | Relative bearings to Cape Good Fortune do not establish which modern shoal Burrough reached. (III lines 4581–4584, voyage 8852.9.) |
-| 26 | Port of Portugall (Porto) | 1 | 1 | 1 | Porto. |
-| 27 | San Giouanni di Vilhua | 1 | 1 | 1 | San Juan de Ulúa. |
-| 28 | Island of Seven Cities, reported and unidentified | 1 | 0 | 0 | A reported island of seven cities. The account supplies no verifiable landfall. (XVI lines 14207–14215.) |
-| 29 | Prodeno | 1 | 0 | 0 | Goldsmid suggests Strivali. [Leake](https://upload.wikimedia.org/wikipedia/commons/4/4f/Travels_in_the_Morea._With_a_map_and_plans_%28IA_b29350219_0001%29.pdf#page=92) gives Prodano for Próti. Sailing toward Sapientia does not settle the choice. (V lines 11658–11662.) |
-| 30 | San Domingo, Hispaniola | 1 | 1 | 1 | Santo Domingo. |
-| 31 | Yarmouth | 1 | 1 | 1 | Great Yarmouth. |
-| 32 | Ceuta | 1 | 1 | 1 | Ceuta. |
-| 33 | Trinidada | 1 | 1 | 1 | Trinidad. |
-| 34 | Florida coast, exact place unreported | 1 | 1 | 0 | Florida coast. |
-| 35 | Unnamed mainland refuge | 1 | 0 | 0 | The shore opposite Puná is extensive. The refuge is unnamed. (XVI, Pretty, voyage 11249.2.) |
-| 36 | Bermuda (wreck site) | 1 | 1 | 0 | Sea Venture wreck, Bermuda. |
-| 37 | Rhodes harbour | 1 | 1 | 1 | Rhodes harbour. |
-| 38 | Guachoya landing | 1 | 0 | 0 | Guachoya is on the Great River. The opposing banks and canoe route do not locate the landing. (XIV ch. XXIX pp. 5–29, voyage 10832.2.) |
-| 39 | Calais road (Cales) | 1 | 1 | 0 | Calais roadstead. |
-| 40 | Pulo Pinaou | 1 | 0 | 0 | [Hobson-Jobson](https://www.cyberlibrary.org/en/books/hobson-jobson-a-glossary-of-colloquial-anglo-indian-words-and-p-c77cb2a2/chapters/6/) cites this under Penang, but 6½° N and the three islands differ from [Penang](https://www.geonames.org/1735107/) at 5.37° N. (XI lines 10689–10700.) |
-| 41 | Haven of Tuca | 1 | 0 | 0 | The Red Sea comparison mentions the haven of Mecca separately. It does not identify Tuca. (XVI p. 369 lines 17631–17635.) |
-| 42 | Barbarie (locality unspecified) | 1 | 1 | 0 | Barbary. |
-| 43 | Gilolo (anchorage) | 1 | 1 | 0 | Halmahera. |
-| 44 | Striualia | 1 | 1 | 1 | Strofades. |
-| 45 | Rio Dulce | 1 | 0 | 0 | The distance from the Sesto is useful, but the common Portuguese river name lacks a secure modern equivalent here. (XI lines 3202–3208.) |
-| 46 | Unnamed Caspian shore reached from Shammaki | 1 | 0 | 0 | Shammaki is the inland origin. The account does not name the Caspian embarkation point. (III, voyage 8888.1.) |
-| 47 | Cape Roxo, Puerto Rico (under capture) | 1 | 1 | 1 | Cabo Rojo. |
-| 48 | Sarangam (Antonia) | 1 | 1 | 1 | Sarangani Island. |
-| 49 | Porto de Sant Pedro, Mallorca (shore) | 1 | 0 | 0 | Mallorca is certain. The modern counterpart of Porto de Sant Pedro needs a coastal chart. (V lines 11484–11490.) |
-| 50 | Road near Alexandria | 1 | 1 | 0 | Alexandria roadstead. |
-| 51 | Unnamed group of islands at 10 degrees (anchorage) | 1 | 0 | 0 | The stated latitude and the onward route to Mindanao allow several Pacific island groups. (XVI pp. 371–372, voyage 8847.2.) |
-| 52 | Tinmouth | 1 | 1 | 1 | Tynemouth. |
-| 53 | Merchants Isle harbour, Gilbert’s Sound (1586-08-03 to 1586-08-23) | 1 | 0 | 0 | Gilbert’s Sound locates the general area in southwest Greenland. The particular island harbour is uncertain. (XII pp. 234–246 line 9382.) |
-| 54 | Unnamed coastal houses where silver was seized | 1 | 0 | 0 | Silva describes houses on the approach to Arica but gives no place name or secure distance. (XV pp. 441–445, voyage 11215.3.) |
-| 55 | Orkney | 1 | 1 | 0 | Orkney. |
-| 56 | River Plate, loss sites unspecified | 1 | 1 | 0 | Río de la Plata. |
-| 57 | Coast of Brasil (wreck) | 1 | 1 | 0 | Brazilian coast. |
-| 58 | Nicholai | 1 | 0 | 0 | The portage on the Mezen route does not justify transferring the White Sea identification of St Nicholas. (IV lines 10268–10273.) |
-| 59 | Island of Santa Catelina, near the entrance of Santos (1581-01-28; anchored) | 1 | 0 | 0 | The approach to Santos conflicts with an easy match to Santa Catarina Island much farther south. (XIV pp. 258–263, voyage 8450.3.) |
-| 60 | Trinidad (Boca de Dragone, May) | 1 | 1 | 0 | Gulf of Paria. |
-| 61 | Head of unnamed bay | 1 | 0 | 0 | The boat reached the head of a deep bay. Gilbert’s Sound alone does not locate that point. (XII pp. 234–246, voyage 10304.2.) |
-| 62 | Bengala | 1 | 1 | 0 | Bengal. |
-| 63 | Porte de Conte, Cephalonia | 1 | 0 | 0 | Cephalonia is explicit. Its island centre cannot locate the particular port called Porte de Conte. (V line 11652.) |
-| 64 | Bayona | 1 | 1 | 1 | Baiona. |
-| 65 | Southwest side of Vaigats | 1 | 1 | 0 | Vaygach Island. |
-| 66 | River of Dolphins (Seloy), anchorage off the mouth | 1 | 1 | 0 | River of Dolphins entrance. |
-| 67 | Drenton water, Norway (Dronton in the report to Burrough) | 1 | 1 | 0 | Trondheimsfjord. |
-| 68 | Great St Laurence | 1 | 1 | 1 | Great St. Lawrence Harbour. |
-| 69 | Staden (Elbe anchorage) | 1 | 1 | 0 | Stade. |
-| 70 | Off Don Deuis (Iohn de Viso in context) | 1 | 0 | 0 | A person’s name and an offshore position near another trading town do not identify a modern roadstead. (XI lines 4618–4648, 4671–4680, voyage 19.8.) |
-| 71 | Mainland watering place across the river | 1 | 0 | 0 | The watering party crossed from the lower town at Pernambuco. The opposite landing is unspecified. (XIV pp. 266–283, voyage 10746.2.) |
-| 72 | Silauria | 1 | 1 | 1 | Silivri. |
-| 73 | Citron Isle roadstead | 1 | 0 | 0 | Ward describes the island and poor anchorage before São Vicente. A defensible modern island identification is missing. (XVI lines 8524–8537.) |
-
-### Random sample with two to four calls
-
-| No. | Original label | Calls | Identified | Points | Decision |
-| ---: | --- | ---: | ---: | ---: | --- |
-| 74 | Sal, Cape Verde | 2 | 2 | 2 | Sal. |
-| 75 | Orwell wands (anchorage) | 3 | 3 | 0 | Orwell Wands. |
-| 76 | Lymszem (Limassol), Cyprus | 2 | 2 | 2 | Limassol. |
-| 77 | Bir | 2 | 2 | 2 | Birecik. |
-| 78 | Ocoa Bay | 4 | 4 | 4 | Ocoa Bay. |
-| 79 | S. Iago, province of Colima | 3 | 3 | 0 | Santiago, Colima. |
-| 80 | Expedition ships near the mouth of the Colorado River | 2 | 2 | 0 | Colorado River mouth. |
-| 81 | Roadstead off the high land north of the two islands (1540-01-05; further offshore riding follows) | 2 | 0 | 0 | Relative position before reaching Cedros Island does not establish an anchorage. (XIV, Ulloa, voyages 8505.25 and 8506.24.) |
-| 82 | England (departure port unstated) | 3 | 3 | 0 | England. |
-| 83 | Sumatra (isles of Sumatra in the journal) | 4 | 4 | 0 | Islands off Sumatra. |
-| 84 | Falmouth (8–13 June) | 2 | 2 | 2 | Falmouth Haven. |
-| 85 | Cumberland expedition anchorage before Baya | 2 | 2 | 2 | Salvador roadstead. |
-| 86 | Island northwest of Baya | 3 | 0 | 0 | The island northwest of the bay is a separate stop from the ships off Salvador. The bearing alone is insufficient. (XVI pp. 205–209 line 9616.) |
-| 87 | Bear's Sound | 3 | 3 | 3 | Beare Sound. |
-| 88 | Off three lake mouths, at anchor about one league out | 2 | 0 | 0 | Three lake mouths and the distance offshore are insufficient for a single coastal identification. (XIV, Ulloa, voyages 8505.6 and 8506.6.) |
-| 89 | Praia, S. Iago | 4 | 4 | 4 | Praia Bay. |
-| 90 | Callowsa river mouth | 4 | 0 | 0 | Callowsa and Calousa are plausible variants. The route toward Taggarin does not settle the modern river mouth. (XV lines 6005, 6092–6096 and XIV line 8606.) |
-| 91 | The Groyne | 4 | 4 | 4 | A Coruña. |
-| 92 | Portland Road | 3 | 3 | 3 | Portland Roads. |
-| 93 | Unnamed Iceland harbour at 66° (1586-06-12 to 1586-06-16) | 2 | 0 | 0 | A rounded latitude of 66° does not select a harbour on Iceland’s coast. (XII pp. 234–246, voyages 8310.2 and 8311.2.) |
-| 94 | Unnamed mainland landing | 2 | 0 | 0 | 11251.2 is across from Puná in the Pacific. 11357.2 follows Margarita in the Caribbean. Neither landing is named. (XVI pp. 26–27, 231–232.) |
-
-### Random sample with five or more calls
-
-| No. | Original label | Calls | Identified | Points | Decision |
-| ---: | --- | ---: | ---: | ---: | --- |
-| 95 | Cadiz | 19 | 19 | 19 | Bay of Cádiz. |
-| 96 | Colmogro | 12 | 12 | 12 | Kholmogory. |
-| 97 | Sierra Leone | 6 | 6 | 6 | Sierra Leone River. |
-| 98 | Hatorask | 8 | 8 | 8 | Hatorask Inlet. |
-| 99 | Fenton expedition anchorage, Sierra Leona | 9 | 9 | 9 | Sierra Leone River. |
-| 100 | Tenerif | 7 | 7 | 7 | Tenerife. |
-
-## Verification
-
-The CLI verified voyage IDs, route counts and legs. The pilot build
-had 3,301 voyages, 6,187 calls, 297 voyages with points and 16 legs.
-Voyage evidence, call sequence, dates, suggestions and link flags
-matched the preceding build. No call outside these
-100 labels received a match. Rebuilding now uses the
-[live gazetteer](#live-gazetteer).
+Use `progress research1` for coverage and usage. Check billing before
+`--retry`. Use `--correction fix.md` for a replacement reply.
+Review `calls.csv`, `warnings.json` and `checked.json` in
+`data/gazetteer/runs/research1/`. For an approved draft of unidentified calls,
+run `python -m hakluyt.gazetteer accept research1`. It rechecks and appends
+the CSV pair, leaving deferrals without aliases. Repeat `accept` if the
+write was interrupted. Check `accepted.json` and [refresh the build](EXTRACTION.md#offline-build)
+before starting another run.

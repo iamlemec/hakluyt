@@ -1,4 +1,4 @@
-"""Research unmatched Hakluyt calls, review a draft and accept cited identifications."""
+"""Explore voyages and draft gazetteer edits locally, or run research batches."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -13,7 +13,7 @@ import re
 import sys
 import tempfile
 
-from . import agents, columnar, gazetteer_review as review, gazetteer_workers as workers, geography as geo
+from . import agents, columnar, gazetteer_local, gazetteer_review as review, gazetteer_workers as workers, geography as geo
 from .batches import _read, _require, _text, _write
 from .extract import _digest, _json
 from .sources import _positive, _save
@@ -33,7 +33,12 @@ def _rows(path):
         return list(csv.DictReader(stream))
 
 
-def _evidence(path, verify=False):
+def _description(place):
+    """Give workers the opening description without the full citation history."""
+    return place["notes"].partition(". ")[0].rstrip(".")[:160] or place["place_type"]
+
+
+def _evidence(path, verify=False, *, refine=False):
     """Keep each exact label together. Long voyage evidence is available on demand."""
     try:
         import duckdb
@@ -47,14 +52,24 @@ def _evidence(path, verify=False):
             voyages = {row[0]: dict(zip(fields, row), id=row[0], calls=[]) for row in result.fetchall()}
             calls = db.execute("""SELECT voyage_id, call_no, label, place_id, match_status, suggestion
                                   FROM calls ORDER BY voyage_id, call_no""").fetchall()
+            if refine:
+                built = db.execute("SELECT " + ", ".join(columnar.PLACE_FIELDS.split()) + " FROM places")
+                built_places = set(built.fetchall())
+                for vid, expedition in db.execute("SELECT voyage_id, expedition FROM voyages").fetchall():
+                    voyages[vid].update(expedition=expedition, place_ids=[])
     except duckdb.Error as error:
         raise ValueError(f"cannot read map extract {path}: {error}") from None
-    for vid, n, label, *_ in calls:
+    for vid, n, label, pid, *_ in calls:
         route = voyages[vid]["calls"]
         _require(n == len(route) + 1, f"invalid call sequence for voyage {vid}")
         route.append(label)
+        if refine:
+            voyages[vid]["place_ids"].append(pid)
+    verify = verify or refine
     if verify:
-        _, aliases = columnar.gazetteer(ROOT / "places.csv", voyages.values())
+        places, aliases = columnar.gazetteer(ROOT / "places.csv", voyages.values())
+        if refine:
+            _require(built_places == set(places.values()), "stale places, rebuild before refining")
     groups = defaultdict(list)
     for vid, n, label, pid, status, suggestion in calls:
         v = voyages[vid]
@@ -63,7 +78,7 @@ def _evidence(path, verify=False):
             matches = {aliases[s, label] for s in v["source_dirs"] if (s, label) in aliases}
             expected = specific or (matches.pop() if status != "ambiguous" and len(matches) == 1 else None)
             _require(expected == pid, f"stale place match at {vid}.{n}, rebuild before preparing a new run")
-        if pid is not None:
+        if pid is not None and (not refine or places[pid][4] is not None):
             continue
         call = dict(call=f"{vid}.{n}", title=v["title"], sources=v["source_dirs"],
                     before=v["calls"][max(0, n-2):n-1], after=v["calls"][n:n+1])
@@ -71,6 +86,8 @@ def _evidence(path, verify=False):
             call["ambiguous"] = True
         if suggestion:
             call["suggestion"] = suggestion
+        if refine:
+            call["previous_id"] = pid
         groups[label].append(call)
     labels = sorted(groups, key=lambda label: (-len(groups[label]), label))
     return voyages, [dict(label=label, calls=groups[label]) for label in labels]
@@ -89,45 +106,112 @@ def _packets(targets, size, limit):
         yield {"targets": group}
 
 
-def prepare(root, db, exclude, size, seed, *, full=False):
+def _refinements(inventory, voyages, targets, places, controls, excluded, size, seed, full):
+    """Draw calls before grouping by expedition. Other vessels are evidence only."""
+    eligible = {c["call"]: (t["label"], c) for t in targets for c in t["calls"] if c.get("previous_id")}
+    ids = {p["place_id"]: p for p in places}
+    pool, checks, seen = [], [], set()
+    for r in _rows(inventory):
+        if r["reason"] not in {"Region or coast", "Island or island group", "Waterway or corridor"}:
+            continue
+        pair = int(r["voyage_id"]), int(r["call_no"])
+        key = f"{pair[0]}.{pair[1]}"
+        label, c = eligible.get(key, (None, None))
+        _require(c and pair not in seen and label == r["label"] and c["previous_id"] == r["place_id"],
+                 f"duplicate or stale broad call {key}")
+        seen.add(pair)
+        if key not in excluded:
+            (checks if r["place_id"] in controls else pool).append(pair)
+    _require({voyages[v]["place_ids"][n-1] for v, n in checks} == set(controls), "missing control place")
+    if full:
+        size = len(pool)
+    _require(0 < size <= len(pool), f"{len(pool)} eligible calls, use --all or a smaller --size")
+    sample = random.Random(seed).sample(sorted(pool), size)
+    fleets = defaultdict(list)
+    for v in voyages.values():
+        if v["expedition"]:
+            fleets[v["expedition"]].append(v)
+
+    def grouped(pairs, cohort):
+        groups = defaultdict(list)
+        for vid, n in sorted(pairs):
+            v = voyages[vid]
+            label, c = eligible[f"{vid}.{n}"]
+            old = ids[c["previous_id"]]
+            c = dict(c, row=1, previous_name=old["place_name"], feature=_description(old),
+                     expedition=v["expedition"], references=v["references"])
+            if v["expedition"]:
+                c["companions"] = [
+                    dict(voyage_id=w["id"], title=w["title"], route=w["calls"])
+                    for w in fleets[v["expedition"]] if w["id"] != vid
+                ][:5]
+            groups[v["expedition"] or vid].append(dict(label=label, calls=[c]))
+        for packet in _packets([t for group in groups.values() for t in group], 5, 55000):
+            packet["cohort"] = cohort
+            yield packet
+
+    packets = [*grouped(checks, "control"), *grouped(sample, "random")]
+    return packets, dict(inventory=str(inventory), controls=controls, control_calls=len(checks),
+                         random_calls=size, random_pool=len(pool))
+
+
+def prepare(root, db, exclude, size, seed, *, full=False, refine=None, controls=()):
     _require(not root.exists(), "choose a fresh run")
-    voyages, targets = _evidence(db, verify=True)
+    _require(refine or not controls, "--control requires --refine")
+    voyages, targets = _evidence(db, verify=True, refine=bool(refine))
     digest = _digest([voyages, targets])
     aliases = _rows(ROOT / "aliases.csv")
-    # _evidence already removed matched calls. Other occurrences of a known
-    # spelling can still be ambiguous and must be included in a full run.
-    seen = set() if full else {r["label"] for r in aliases}
+    reviewed = _rows(ROOT / "places.csv")
+    # A full run includes unmatched uses of known spellings. Refinements are scoped to calls.
+    seen = set() if full or refine else {r["label"] for r in aliases}
     for name in exclude:
         paths = list(run_path(name).glob("*/packet.json"))
         _require(paths, f"no packets in {name}")
-        seen.update(t["label"] for path in paths for t in _read(path)["targets"])
-    pool = sorted((t for t in targets if t["label"] not in seen
-                   and all(any(s.startswith("hakluyt_vol") for s in c["sources"]) for c in t["calls"])),
-                  key=lambda t: t["label"])
-    if full:
-        size = len(pool)
-    _require(0 < size <= len(pool), f"{len(pool)} eligible labels, use --all or a smaller --size")
-    sample = random.Random(seed).sample(pool, size)
-    for target in sample:
-        for n, call in enumerate(target["calls"], 1):
-            call["row"] = n
-            if len(call["sources"]) > 1:
-                v = voyages[int(call["call"].split(".")[0])]
-                call["references"] = v["references"]
-    packets = list(_packets(sample, 5, 60000))
-    reviewed = _rows(ROOT / "places.csv")
+        for path in paths:
+            for t in _read(path)["targets"]:
+                if refine:
+                    seen.update(c["call"] for c in t["calls"])
+                else:
+                    seen.add(t["label"])
+    if refine:
+        packets, detail = _refinements(refine, voyages, targets, reviewed, controls, seen, size, seed, full)
+        sample = [t for p in packets for t in p["targets"]]
+        pool_size = detail["random_pool"]
+    else:
+        pool = sorted((t for t in targets if t["label"] not in seen
+                       and all(any(s.startswith("hakluyt_vol") for s in c["sources"]) for c in t["calls"])),
+                      key=lambda t: t["label"])
+        pool_size = len(pool)
+        if full:
+            size = pool_size
+        _require(0 < size <= pool_size, f"{pool_size} eligible labels, use --all or a smaller --size")
+        sample = random.Random(seed).sample(pool, size)
+        for target in sample:
+            for n, call in enumerate(target["calls"], 1):
+                call["row"] = n
+                if len(call["sources"]) > 1:
+                    v = voyages[int(call["call"].split(".")[0])]
+                    call["references"] = v["references"]
+        packets = list(_packets(sample, 5, 60000))
     for i, packet in enumerate(packets, 1):
         terms = set()
         for k, target in enumerate(packet["targets"], 1):
             target["target"] = k
             terms.update(geo.fold(x) for x in re.split(r"[,();]", target["label"]) if x.strip())
+            if refine:
+                terms.add(geo.fold(target["calls"][0]["previous_name"]))
         matching = {a["place_id"] for a in aliases if geo.fold(a["label"]) in terms}
-        packet["reviewed"] = [{k: p[k] for k in ("place_id", "name", "country", "feature_type")}
-                              for p in reviewed if geo.fold(p["name"]) in terms or p["place_id"] in matching]
+        packet["reviewed"] = [dict(place_id=p["place_id"], name=p["place_name"], country=p["country"],
+                                   place_type=p["place_type"], feature=_description(p))
+                              for p in reviewed if geo.fold(p["place_name"]) in terms or p["place_id"] in matching
+                              or (refine and geo.base(geo.fold(p["place_name"])) in terms)]
         _save(root / str(i) / "packet.json", _json(packet))
     config = dict(db=str(db.resolve()), digest=digest, seed=seed, excluded=exclude,
-                  pool=len(pool), size=size, full=full, reviewed=_digest([reviewed, aliases]),
+                  pool=pool_size, size=len({t["label"] for t in sample}), full=full,
+                  reviewed=_digest([reviewed, aliases]),
                   calls=sum(len(t["calls"]) for t in sample), packets=[_digest(p) for p in packets])
+    if refine:
+        config["refinement"] = detail
     _write(root / "run.json", config)
     return config
 
@@ -137,10 +221,16 @@ def check(packet, groups):
     remaining = {(k, c["row"]) for k, t in targets.items() for c in t["calls"]}
     for p in groups:
         k = p["target"]
+        if "place_type" in p:
+            _require(p["place_type"] in (("point", "area") if p["name"] else ("",)), "invalid place type")
         if p.get("place_id"):
             _require(p["name"] and any(p["place_id"] == r["place_id"] for r in packet.get("reviewed", [])),
                      "unknown reviewed place")
         _require(type(k) is int and k in targets and isinstance(p["rows"], list), "invalid target")
+        if "cohort" in packet:
+            prior = targets[k]["calls"][0]
+            _require(p.get("call") == prior["call"] and p["rows"] == [1], "refinement refers to a different call")
+            _require(p.get("place_id") != prior["previous_id"], "repeated original place as refinement")
         _require(all(isinstance(p[f], str) for f in ("name", "country", "feature", "evidence", "url"))
                  and p["evidence"].strip() and isinstance(p["queries"], list)
                  and all(isinstance(x, str) for x in p["queries"]), "missing evidence")
@@ -148,6 +238,13 @@ def check(packet, groups):
             _require(type(n) is int and (k,n) in remaining, f"unknown or repeated row {k}.{n}")
             remaining.remove((k,n))
     _require(not remaining, f"missing decisions for {sorted(remaining)[:4]}")
+
+
+def _retentions(items):
+    """No geographic selection is needed when every proposal keeps its original area."""
+    if all(not x["proposal"]["name"] for x in items):
+        return {"choices": [dict(group=x["group"], supported=False, record=0, point=False,
+                                 why="Retain original area.") for x in items]}
 
 
 def run_batch(root, n, args, voyages, audits):
@@ -159,6 +256,10 @@ def run_batch(root, n, args, voyages, audits):
             _require(not (directory / "candidates.json").exists(), "reading already ranked")
     elif args.command == "select":
         items = _read(directory / "candidates.json")
+        if "cohort" in _read(directory / "packet.json") and (unchanged := _retentions(items)):
+            _require(not args.retry and not args.correction, "no selector session for unchanged calls")
+            _write(directory / "choices.json", unchanged)
+            return dict(retained=len(items), network_called=False)
         packet = review.selection_input(items)
         path = directory / "selection.json"
         if args.correction:
@@ -173,7 +274,10 @@ def run_batch(root, n, args, voyages, audits):
             _save(directory / "packet.json", _json(packet))
             _write(directory / "keys.json", keys)
     ids = {int(c["call"].split(".")[0]) for t in packet.get("targets", []) for c in t["calls"]}
-    saved = workers.request(path, _json(packet), {i: voyages[i] for i in ids}, args)
+    ids.update(w["voyage_id"] for t in packet.get("targets", []) for c in t["calls"]
+               for w in c.get("companions", []))
+    saved = workers.request(path, _json(packet), {i: voyages[i] for i in ids}, args,
+                            refine=bool(packet.get("cohort")))
     if saved.get("dry_run"):
         return saved
     answer = workers.answer_from(saved["turns"][-1]["response"])
@@ -230,7 +334,7 @@ def shortlist(root, config, numbers):
     names = defaultdict(set)
     points = {}
     for r in places:
-        names[r["place_id"]].add(geo.fold(r["name"]))
+        names[r["place_id"]].add(geo.fold(r["place_name"]))
         points[r["place_id"]] = geo.coords(r)
     for a in aliases:
         names[a["place_id"]].add(geo.fold(a["label"]))
@@ -258,6 +362,8 @@ def shortlist(root, config, numbers):
                 pages = [s for s in urls if s and re.fullmatch(re.escape(url)+r"#page=\d+", s)]
                 url = pages[0] if len(pages)==1 else ""
             item = dict(group=j, label=target["label"], proposal=p, source=url, anchors=sorted(anchors))
+            if config.get("refinement"):
+                item["previous_id"] = target["calls"][0]["previous_id"]
             items[i,j] = item
             batches[i].append(item)
     if not items:
@@ -273,11 +379,13 @@ def shortlist(root, config, numbers):
         known = []
         for r in places:
             pid = r["place_id"]
+            if pid == item.get("previous_id"):
+                continue
             if p.get("place_id") == pid or words & names[pid] or urls.intersection(r["location_source"].split(" | ")):
                 pos = geo.coords(r)
                 near = min((geo.distance(pos,a) for a in item["anchors"]), default=None) if pos else None
-                known.append(dict(place_id=pid, name=r["name"], country=r["country"],
-                                  feature=r["feature_type"], matched="reviewed",
+                known.append(dict(place_id=pid, name=r["place_name"], country=r["country"],
+                                  place_type=r["place_type"], feature=_description(r), matched="reviewed",
                                   latitude=r["latitude"], longitude=r["longitude"], coast_km=shore.km(pos),
                                   neighbour_km=round(near) if near is not None else None))
         item["records"] = known + records.get(k, [])
@@ -292,7 +400,10 @@ def first_choices(root, config):
         d = root / str(i)
         items = _read(d / "candidates.json")
         answer = _read(d / "choices.json")
-        workers.confirmed(d / "selection.json", _json(review.selection_input(items)), answer)
+        if config.get("refinement") and (unchanged := _retentions(items)):
+            _require(answer == unchanged, "changed retention decisions")
+        else:
+            workers.confirmed(d / "selection.json", _json(review.selection_input(items)), answer)
         picks = review.selections(items, answer)
         for x in items:
             groups[i,x["group"]] = (x, picks[x["group"]])
@@ -319,6 +430,8 @@ def audit_packets(root, config, groups):
         if p["name"]:
             target = _read(root / str(key[0]) / "packet.json")["targets"][p["target"]-1]
             flags[key].extend(review.recheck_reasons(target, item))
+            if config.get("refinement"):
+                flags[key].append("verify narrower location for this call against its original area")
             if config.get("full") and readings[key[0], p["target"]] > 1:
                 flags[key].append("different readings")
             if config.get("full") and len(p["rows"] or target["calls"]) >= 15:
@@ -359,14 +472,14 @@ def _draft(packet, reply, saved, *, local_records=(), name_sources=None, known_p
     existing = {r["place_id"]: r for r in known_places}
     places, aliases, deferred = {}, [], []
     for p in reply["places"]:
-        _require(isinstance(p, dict) and set(p) == {"place_id", "name", "country", "feature_type",
-                 "precision", "location_source", "point", "notes"}, "invalid place fields")
+        _require(isinstance(p, dict) and set(p) == {"place_id", "place_name", "country", "feature",
+                 "place_type", "location_source", "point", "notes"}, "invalid place fields")
         pid, url = p["place_id"], p["location_source"]
         catalogue_name = not p["point"] and (name_sources or {}).get(pid) == url
         _require(re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", pid) and pid not in places
                  and all(isinstance(v, str) for k, v in p.items() if k != "point")
-                 and _text(p["name"]) and _text(p["feature_type"]) and _text(p["notes"])
-                 and p["precision"] in ("area", "site") and type(p["point"]) is bool
+                 and _text(p["place_name"]) and _text(p["feature"]) and _text(p["notes"])
+                 and p["place_type"] in ("area", "point") and type(p["point"]) is bool
                  and _text(url) and (url in records or url in urls or catalogue_name),
                  f"invalid or uncited place {pid}")
         lat = lon = ""
@@ -375,18 +488,22 @@ def _draft(packet, reply, saved, *, local_records=(), name_sources=None, known_p
             lat, lon = record.get("latitude"), record.get("longitude")
             _require(all(type(n) in (int, float) and math.isfinite(n) for n in (lat, lon))
                      and -90 <= lat <= 90 and -180 <= lon <= 180, f"no verified coordinates for {pid}")
-            if review.point_allowed(record):
+            if p["place_type"] == "point" and review.point_allowed(record):
                 lat, lon = str(lat), str(lon)
             else:
                 lat = lon = ""
-        row = {k: v for k, v in p.items() if k != "point"}
+        row = {k: v for k, v in p.items() if k not in ("point", "feature")}
+        feature = p["feature"].strip().rstrip(".")
+        row["notes"] = feature[:1].upper() + feature[1:] + ". " + p["notes"]
         if p["point"] and not lat:
             row["notes"] += " Geographic record retained for the name only. Its centre cannot locate this call."
         row.update(longitude=lon, latitude=lat)
         _require(pid not in existing or row == existing[pid], f"place ID conflict: {pid}")
         for old in (existing | places).values():
             _require(pid == old["place_id"] or not (url in records and url in old["location_source"].split(" | ")
-                     and old["feature_type"] == p["feature_type"]), f"check existing place {old['place_id']}")
+                     and (geo.fold(old["place_name"]) == geo.fold(p["place_name"])
+                          or geo.fold(_description(old)) == geo.fold(feature))),
+                     f"check existing place {old['place_id']}")
         places[pid] = row
     used = set()
     for d in reply["decisions"]:
@@ -469,6 +586,7 @@ def _place_id(name, used):
 
 def finish(root, config, voyages, *, accept=False):
     """Reconstruct every decision from the saved readings and check the reviewed draft."""
+    _require(not (accept and config.get("refinement")), "refinements replace existing matches, draft only")
     expected = _read(root / "checked.json") if accept else None
     known, _ = _reviewed_tables(config, expected)
     used = {p["place_id"] for p in known}
@@ -510,18 +628,19 @@ def finish(root, config, voyages, *, accept=False):
         records = {r["url"]: r for x in items for r in x["records"] if "url" in r}
         draft = _draft(packet, reply, session, local_records=records.values(), name_sources=citations,
                        known_places=known)
+        features = {p["place_id"]: p["feature"] for p in reply["places"]}
         ids = {}
         for r in draft["places"]:
             # Reuse unambiguous geographic identities across packets. Keep text-only
             # proposals separate. A common name alone cannot establish identity.
             local = r["place_id"]
-            role = geo.intent(r["feature_type"])
+            role = geo.intent(features[local])
             record = records.get(r["location_source"])
             if role in {"port", "anchorage"} and record and record["feature"] in geo.WATER:
                 role = "water"
-            identity = (geo.fold(r["name"]), r["country"], role,
+            identity = (geo.fold(r["place_name"]), r["place_type"], r["country"], role,
                         r["location_source"], r["longitude"], r["latitude"])
-            pid = _place_id(r["name"], used)
+            pid = _place_id(r["place_name"], used)
             if record:
                 pid = identities.setdefault(identity, pid)
             used.add(pid)
@@ -557,6 +676,11 @@ def finish(root, config, voyages, *, accept=False):
                     audit=" | ".join(audited.get((i,j),[])), changed=changed,
                     warnings=" | ".join(remaining[i,j]), citation=item["source"],
                     evidence=p["evidence"], reason=pick["reason"]))
+                if config.get("refinement"):
+                    _require(by_key[key] != c["previous_id"], f"unchanged place proposed at {key}")
+                    rows[-1].update(cohort=packet["cohort"], previous_id=c["previous_id"],
+                                    previous_name=c["previous_name"],
+                                    result="map" if pick["point"] else "narrow" if pick["named"] else "retain")
     _require(len(calls) == config["calls"], "run call count changed")
     locations = {r["place_id"]: geo.coords(r) for r in known}
     _require(not locations.keys() & places.keys(), "new place ID already in use")
@@ -573,6 +697,13 @@ def finish(root, config, voyages, *, accept=False):
     summary = dict(calls=len(rows), named=len(result["aliases"]), mapped=sum(r["point"] for r in rows),
                    places=len(places), deferred=len(result["deferred"]), reviewed=len(audited),
                    warnings=sum(bool(v) for v in remaining.values()), accepted=accept)
+    if config.get("refinement"):
+        # A declined proposal leaves the current identification intact.
+        old = {r["call"]: r["previous_id"] for r in rows}
+        draft["retained"] = [dict(a, place_id=old[a["scope"]]) for a in draft.pop("deferred")]
+        summary["retained"] = summary.pop("deferred")
+        summary["cohorts"] = {k: Counter(r["result"] for r in rows if r["cohort"] == k)
+                              for k in ("random", "control")}
     if accept:
         _require(expected == draft and _read(root / "warnings.json") == warnings
                  and (root / "calls.csv").read_text(encoding="utf-8") == out.getvalue(),
@@ -601,7 +732,8 @@ def _usage(path, saved):
 def progress(root, config):
     totals, tools = Counter(), Counter()
     responses, interrupted = 0, []
-    for stage, pattern in [("research", "*/session.json"), ("select", "*/selection.json"),
+    first = "classify" if "places" in config else "research"
+    for stage, pattern in [(first, "*/session.json"), ("select", "*/selection.json"),
                            ("audit", "audit/*/session.json")]:
         for path in sorted(root.glob(pattern)):
             saved = agents._load(path)
@@ -613,6 +745,10 @@ def progress(root, config):
             for k in ("input_tokens", "cached_tokens", "cache_write_tokens", "output_tokens"):
                 value = stats["usage"][k]
                 totals[k] = None if value is None or totals[k] is None else totals[k] + value
+    if first == "classify":
+        return dict(places=config["places"], batches=len(config["packets"]),
+                    classified=len(list(root.glob("*/names.json"))), interrupted=interrupted,
+                    responses=responses, usage=totals, tools=tools, finished=(root / "names.csv").exists())
     return dict(labels=config["size"], calls=config["calls"], batches=len(config["packets"]),
                 researched=len(list(root.glob("*/proposals.json"))),
                 ranked=len(list(root.glob("*/candidates.json"))),
@@ -622,11 +758,72 @@ def progress(root, config):
                 finished=(root / "checked.json").exists(), accepted=(root / "accepted.json").exists())
 
 
+def classify(root, args):
+    """Classify named places without changing the evidence or fetching new geography."""
+    places = _rows(ROOT / "places.csv")
+    _require(places and len({p["place_id"] for p in places}) == len(places), "missing or duplicate places")
+    counts = Counter(a["place_id"] for a in _rows(ROOT / "aliases.csv"))
+    names = defaultdict(list)
+    for p in places:
+        names[geo.fold(p["place_name"])].append([p[k] for k in ("place_id", "place_name", "country", "place_type", "notes")])
+    packets, batch = [], []
+    # Start with the most frequently referenced names and keep namesakes together.
+    for group in sorted(names.values(), key=lambda rows: -sum(counts[r[0]] for r in rows)):
+        if batch and len(batch) + len(group) > 40:
+            packets.append(batch)
+            batch = []
+        batch.extend(group)
+    packets.append(batch)
+    config = dict(places=len(places), packets=[_digest(p) for p in packets])
+    path = root / "classification.json"
+    if path.exists():
+        _require(_read(path) == config, "place inputs changed, choose a fresh run")
+    else:
+        _require(not root.exists(), "choose a fresh run")
+        _write(path, config)
+    numbers = args.numbers or range(1, len(packets)+1)
+    _require(all(1 <= n <= len(packets) for n in numbers), "invalid classification batch")
+    if args.retry or args.correction:
+        _require(len(args.numbers) == 1, "specify one batch for a retry or correction")
+
+    def work(n):
+        packet = packets[n-1]
+        d = root / str(n)
+        saved = workers.request(d / "session.json", _json(packet), {}, args)
+        if saved.get("dry_run"):
+            return saved
+        answer = workers.answer_from(saved["turns"][-1]["response"])
+        rows = answer["places"]
+        _require([r[0] for r in rows] == [r[0] for r in packet], "changed, missing or reordered IDs")
+        _require(all(isinstance(r, list) and len(r) == 3 and _text(r[1]) and r[1] == r[1].strip()
+                     and len(r[1].splitlines()) == 1 and r[2] in ("area", "point") for r in rows),
+                 "invalid place name or type")
+        _write(d / "names.json", answer)
+        return dict(Counter(r[2] for r in rows))
+
+    run_many(numbers, work, args.workers)
+    if all((root / str(n) / "names.json").exists() for n in range(1, len(packets)+1)):
+        stream = io.StringIO()
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["place_id", "place_name", "place_type"])
+        for n, packet in enumerate(packets, 1):
+            d = root / str(n)
+            answer = _read(d / "names.json")
+            workers.confirmed(d / "session.json", _json(packet), answer)
+            writer.writerows(answer["places"])
+        _save(root / "names.csv", stream.getvalue())
+
+
 def execute(args, root):
+    if args.command == "classify":
+        return classify(root, args)
+    if args.command == "progress" and (root / "classification.json").exists():
+        return progress(root, _read(root / "classification.json"))
     if args.command == "prepare":
-        config = prepare(root, args.db, args.exclude, args.size, args.seed, full=args.all)
+        config = prepare(root, args.db, args.exclude, args.size, args.seed, full=args.all,
+                         refine=args.refine, controls=args.control)
         return dict(pool=config["pool"], labels=config["size"], calls=config["calls"],
-                    batches=len(config["packets"]))
+                    batches=len(config["packets"]), **config.get("refinement", {}))
     config = _read(root / "run.json")
     _require("db" in config and "reviewed" in config, "archived research run, choose a fresh name")
     if args.command == "progress":
@@ -637,7 +834,8 @@ def execute(args, root):
     for n in all_numbers if args.command == "audit" else numbers:
         _require(n in all_numbers and _digest(_read(root / str(n) / "packet.json")) == config["packets"][n-1],
                  f"unknown or changed batch {n}")
-    voyages, targets = _evidence(Path(config["db"]), verify=args.command == "rank")
+    voyages, targets = _evidence(Path(config["db"]), verify=args.command == "rank",
+                                 refine=bool(config.get("refinement")))
     _require(_digest([voyages, targets]) == config["digest"], "changed extract")
     if args.command == "accept":
         with agents._locked(ROOT / "places.csv"):
@@ -670,8 +868,10 @@ def execute(args, root):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
+    gazetteer_local.commands(commands, DEFAULT_DB)
     for command, help_text in [
-        ("prepare", "Group unmatched labels from the reviewed map build."),
+        ("classify", "Standardize names and classify existing places for the atlas."),
+        ("prepare", "Group unmatched labels or refine broad calls from a gap inventory."),
         ("research", "Identify historical names from the accounts."),
         ("rank", "Find and rank local geographic records offline."),
         ("select", "Choose records and decide which calls can be mapped."),
@@ -684,11 +884,14 @@ def main(argv=None):
         sub.add_argument("run")
         if command == "prepare":
             sub.add_argument("--db", type=Path, default=DEFAULT_DB, help=f"Map extract (default {DEFAULT_DB})")
+            sub.add_argument("--refine", type=Path, metavar="GAPS.csv", help="Sample broad calls for a draft only")
+            sub.add_argument("--control", nargs="+", default=[], metavar="PLACE_ID",
+                             help="Hold out these places as additional controls for --refine")
             sub.add_argument("--exclude", nargs="+", default=[], metavar="RUN")
             sub.add_argument("--seed", type=int, default=20261216)
             draw = sub.add_mutually_exclusive_group()
-            draw.add_argument("--size", type=_positive, default=100, help="Sample size in labels (default 100)")
-            draw.add_argument("--all", action="store_true", help="Include all unmatched uses of known labels too")
+            draw.add_argument("--size", type=_positive, default=100, help="Labels, or calls with --refine (default 100)")
+            draw.add_argument("--all", action="store_true", help="All unmatched calls or all eligible refinements")
         if command in workers.STAGES or command == "rank":
             sub.add_argument("numbers", nargs="*", type=_positive, metavar="N", help="Batch numbers (default all)")
         if command in workers.STAGES:
@@ -699,6 +902,9 @@ def main(argv=None):
             resume.add_argument("--correction", type=Path, help="Ask for a corrected reply using the same evidence")
     args = parser.parse_args(argv)
     try:
+        if getattr(args, "local", False):
+            print(agents._json(gazetteer_local.execute(args, ROOT)), end="")
+            return 0
         root = run_path(args.run)
         if args.command == "progress":
             result = execute(args, root)

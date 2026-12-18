@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 
 
-DEFAULT_DB = Path("data/voyages.sqlite")
+DEFAULT_DB = Path("data/hakluyt.sqlite")
 TEXT_FIELDS = (
     "title", "record_scope", "expedition", "ship_name", "ship_type", "rig",
     "propulsion", "size", "ship_details", "flag", "home_port", "owner",

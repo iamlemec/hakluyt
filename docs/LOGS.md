@@ -1,7 +1,9 @@
 # Source extraction logs
 
-The catalogue holds **11,468 records**. Counts include documented passages and
-fleet records. One hull or round voyage can appear more than once.
+The two catalogues cover **11,468 distinct records**. The default
+`data/hakluyt.sqlite` holds 3,301 and `data/das.sqlite` holds 8,187.
+Counts include documented passages and fleet records. One hull or round
+voyage can appear more than once.
 
 The 16 Hakluyt volumes supply evidence for **3,301 records** (2,413 vessel,
 888 fleet). Of these, 261 cite more than one volume and 20 also cite DAS.

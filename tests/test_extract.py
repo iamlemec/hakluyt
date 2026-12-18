@@ -65,8 +65,8 @@ class ExtractionTests(unittest.TestCase):
                             route="A\nB\nA\nMissing\nB\nA"))
             cat.set(10, dict(title="Fleet", references="p. 2", record_scope="fleet"))
         Path("places.csv").write_text(
-            "place_id,name,country,feature_type,longitude,latitude,precision,location_source,notes\n"
-            "a,First,,fort,0,2,site,atlas,\nb,Second,,port,-3,4,area,atlas,\n", encoding="utf-8")
+            "place_id,place_name,place_type,country,longitude,latitude,location_source,notes\n"
+            "a,First,point,,0,2,atlas,Fort.\nb,Second,point,,-3,4,atlas,Port.\n", encoding="utf-8")
         Path("aliases.csv").write_text(
             "scope,label,place_id,identification_source,notes\n"
             "test,A,a,p. 1,\ntest,B,b,p. 1,\n", encoding="utf-8")
@@ -119,6 +119,7 @@ class ExtractionTests(unittest.TestCase):
         self.assertEqual(rows[1], (10, None, []))
         self.assertEqual(rows[0][:2], (7, 15500101))
         self.assertEqual([p["lon"] for p in rows[0][2]], [0, -3, 0, -3, 0])
+        self.assertTrue(all(p["approximate"] for p in rows[0][2]))
         self.assertEqual([p["break_before"] for p in rows[0][2]], [True, False, False, True, True])
         with VoyageDB(db) as cat:
             self.assertEqual(cat.get(7)["start_date"], "about 1550")

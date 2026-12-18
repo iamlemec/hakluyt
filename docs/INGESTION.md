@@ -57,9 +57,10 @@ python -m hakluyt.ingest prepare trade/run2 --structured mapped.json
 
 `--size` limits pilot entries (default 10 structured or 1 narrative).
 `--max-chars` limits the packet (default 40,000). Oversized entries fail
-without truncation. Split long accounts at episode boundaries. Use `--db PATH`
-to select an initialized catalogue for the run. Use a separate source name
-and temporary database for experiments.
+without truncation. Split long accounts at episode boundaries. New runs use
+`data/hakluyt.sqlite` by default. Use `--db PATH` on the initial `prepare`
+to select another catalogue. Existing runs keep their recorded database path.
+Use a separate source name and temporary database for experiments.
 
 ## Batch
 
@@ -176,7 +177,7 @@ The [manual backup command](../README.md#back-up-the-catalogue) uses
 over the B2 S3-compatible API. The repository is under `hakluyt/` in the bucket.
 
 Each new snapshot includes both `data/` and `sources/` recursively.
-The script uses SQLite to copy `data/voyages.sqlite` and any other
+The script uses SQLite to copy `data/hakluyt.sqlite` and any other
 `.sqlite` file with a journal, WAL or shared-memory file. Committed changes
 go into the database copy and the temporary files stay behind. Other files
 keep their original contents. The script checks every staged `.sqlite` file
@@ -200,6 +201,13 @@ python3 scripts/backup.py ls latest /sources /data
 python3 scripts/backup.py ls latest | less
 ```
 
+Use `cat` with a file path from `ls` to stream its contents to standard
+output. A directory path produces a tar archive.
+
+```sh
+python3 scripts/backup.py cat latest /data/gazetteer/places.csv | less
+```
+
 **Recovery.** On a replacement machine, configure the same bucket and password
 and skip `init`. Restore to an empty directory. Substitute a snapshot ID for
 `latest` to recover an earlier version.
@@ -207,7 +215,7 @@ and skip `init`. Restore to an empty directory. Substitute a snapshot ID for
 ```sh
 target="$(mktemp -d)"
 python3 scripts/backup.py restore latest --verify --target "$target"
-sqlite3 -readonly "$target/data/voyages.sqlite" 'PRAGMA integrity_check; SELECT count(*) FROM voyages;'
+sqlite3 -readonly "$target/data/hakluyt.sqlite" 'PRAGMA integrity_check; SELECT count(*) FROM voyages;'
 echo "$target"
 ```
 

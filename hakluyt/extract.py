@@ -2,7 +2,9 @@
 
 import argparse
 from collections import Counter
+import csv
 import hashlib
+import io
 from itertools import islice
 import json
 from pathlib import Path
@@ -189,6 +191,28 @@ def _progress(root, config):
             "empty_sessions": unknown, "estimated_usd": _price(totals) if models == {MODEL} else None}
 
 
+def _reviewed_catalogue(root, config):
+    """Check the live catalogue, then recover the wording seen by the date reviewers."""
+    rows = columnar.catalogue(Path(config["database"]))
+    review = config.get("date_backport")
+    if not review:
+        return rows
+    _require(_digest(_targets(rows)) == review["digest"], "changed catalogue evidence")
+    by_id = {row["id"]: row for row in rows}
+    for vid, batch in review["batches"].items():
+        row = by_id[int(vid)]
+        packet = _read(root / str(batch) / "packet.json")
+        original = next((t for t in packet["targets"] if t["id"] == row["id"]), None)
+        _require(original, f"missing voyage {vid} in batch {batch}")
+        # _accepted still verifies the original run and every batch digest.
+        row["catalogue_updates"] = {}
+        for field in ("start_date", "end_date", "notes"):
+            if row[field] != original.get(field):
+                row["catalogue_updates"][field] = row[field]
+                row[field] = original.get(field)
+    return rows
+
+
 def _accepted(root, config, rows):
     targets = _targets(rows)
     _require(not config["unprepared"] and _digest(targets) == config["digest"],
@@ -205,11 +229,26 @@ def _accepted(root, config, rows):
     return patches
 
 
+def _init_dates(dates, rows, patches):
+    _require(not dates.exists(), f"{dates} already exists")
+    data = io.StringIO()
+    writer = csv.writer(data, lineterminator="\n")
+    writer.writerow(columnar.READING_FIELDS.split())
+    count = 0
+    for count, record in enumerate(columnar.date_rows(rows, patches), 1):
+        writer.writerow(record)
+    _save(dates, data.getvalue())
+    return {"dates": str(dates), "readings": count}
+
+
 def execute(args):
     if args.command == "estimate":
         return estimate(args)
-    if args.command == "build" and not args.run:
-        return columnar.build(columnar.catalogue(args.db or DEFAULT_DB), args.places, {}, args.out)
+    if args.command == "build":
+        if not args.run:
+            _require(not args.dates, "--dates requires a named extraction")
+            return columnar.build(columnar.catalogue(args.db or DEFAULT_DB), args.places, {}, args.out)
+        _require(not args.db, "run already specifies the catalogue")
     _require(Path(args.run).name == args.run and args.run not in ("", ".", ".."), "use a single run name")
     root = Path("data/extraction", args.run)
     if args.command == "prepare":
@@ -218,10 +257,16 @@ def execute(args):
     config = _read(root / "run.json")
     if args.command == "progress":
         return _progress(root, config)
-    if args.command == "build":
-        _require(not args.db, "run already specifies the catalogue")
-        rows = columnar.catalogue(Path(config["database"]))
-        return columnar.build(rows, args.places, _accepted(root, config, rows), args.out, args.run)
+    if args.command in ("dates", "build"):
+        rows = _reviewed_catalogue(root, config)
+        patches = _accepted(root, config, rows)
+        if args.command == "dates":
+            result = _init_dates(args.out, rows, patches)
+            config["dates"] = str(args.out)
+            _write(root / "run.json", config)
+            return result
+        dates = args.dates or (Path(config["dates"]) if config.get("dates") else None)
+        return columnar.build(rows, args.places, patches, args.out, args.run, dates)
     _require(args.number <= config["batches"], "unknown batch number")
     directory = root / str(args.number)
     with agents._locked(directory / "batch"):
@@ -251,12 +296,16 @@ def main(argv=None):
     batch.add_argument("--max-output-tokens", type=_positive, default=8192)
     accept = commands.add_parser("accept", help="Checkpoint reviewed annotations.")
     progress = commands.add_parser("progress", help="Show remaining work and usage.")
+    dates = commands.add_parser("dates", help="Save date readings from a reviewed extraction.")
+    dates.add_argument("--out", default=columnar.DATES, type=Path,
+                       help=f"Record this CSV path for the run (default: {columnar.DATES}).")
     build = commands.add_parser("build", help="Build from SQLite and optional accepted annotations.")
     build.add_argument("run", nargs="?")
     build.add_argument("--places", default=columnar.PLACES, type=Path,
                        help="Places CSV with aliases.csv in the same directory.")
+    build.add_argument("--dates", type=Path, help="Override the run's date readings CSV.")
     build.add_argument("--out", required=True, type=Path)
-    for sub in (prepare, batch, accept, progress):
+    for sub in (prepare, batch, accept, progress, dates):
         sub.add_argument("run")
     for sub in (batch, accept):
         sub.add_argument("number", type=_positive)

@@ -14,6 +14,7 @@ from .extract import _digest, _json
 MODEL = "gpt-6-luna"
 # Prompt, output tokens per reply, replies, web actions, local lookups.
 STAGES = {
+    "classify": ("gazetteer_classify.md", 8192, 1, 0, 0),
     "research": ("gazetteer_identify.md", 8192, 5, 3, 24),
     "select": ("gazetteer_select.md", 4096, 1, 0, 0),
     "audit": ("gazetteer_audit.md", 6144, 4, 1, 14),
@@ -32,7 +33,7 @@ def _tools():
         _function("voyage", "Read the full itinerary, evidence and citations of an assigned voyage.",
                   voyage_id="integer"),
         _function("passage", "Read up to 40 working-text lines from an assigned Hakluyt volume. "
-                  "Use an empty find string for numbered lines, or find a literal phrase from start.",
+                  "Start at line 1 or later. Use empty find for consecutive lines or a literal phrase for matches.",
                   volume="integer", start="integer", find="string"),
     ]
 
@@ -104,9 +105,11 @@ def sources(saved):
     return urls
 
 
-def request(path, data, assigned, args):
+def request(path, data, assigned, args, *, refine=False):
     """Preview a new request, reuse a completed answer or explicitly resume one session."""
     worker, tokens, replies, web, lookups = STAGES[args.command]
+    if refine:
+        worker = "gazetteer_refine.md"
     if path.exists():
         saved = agents._load(path)
         _require(saved.get("stage") == args.command and saved["packet"] == _digest(data),
@@ -124,7 +127,7 @@ def request(path, data, assigned, args):
         with tempfile.TemporaryDirectory() as tmp:
             preview = Path(tmp) / "session.json"
             agents.initialize(preview, model=MODEL, instructions=[Path("prompts") / worker],
-                              cache_key=f"hakluyt:{args.command}:v1", max_prompt_chars=100000,
+                              cache_key=f"hakluyt:{'refine' if refine else args.command}:v1", max_prompt_chars=100000,
                               max_output_tokens=tokens, max_input_chars=400000)
             saved = agents._load(preview)
         saved.update(mode="gazetteer", stage=args.command, packet=_digest(data),

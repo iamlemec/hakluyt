@@ -7,6 +7,9 @@ question. Each group's calls are in the target with the same number.
 
 For each group assess the proposed identity, then select a representative
 record for that feature, if safe. Return only JSON covering every group.
+For calls with previous_id, require evidence for a feature narrower than
+the previous identification. If the change depends on an assumption, use
+supported false even when the broader location is clear.
 
 {"choices":[{"group":1,"supported":true,"record":2,"point":true,"why":"Short reason with voyage or passage reference","url":""}]}
 
