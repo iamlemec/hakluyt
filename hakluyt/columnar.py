@@ -61,21 +61,26 @@ def _records(path, fields):
             yield row, where
 
 
+def _coordinates(row, error):
+    lon, lat = row["longitude"], row["latitude"]
+    _require(bool(lon) == bool(lat), error)
+    if not lon:
+        return None, None
+    lon, lat = float(lon), float(lat)
+    _require(-180 <= lon <= 180 and -90 <= lat <= 90, error)
+    return lon, lat
+
+
 def gazetteer(path, rows):
     """Read geographic places and the scoped identifications beside them."""
     places, aliases = {}, {}
     for row, where in _records(path, PLACE_FIELDS):
         pid, kind = row["place_id"], row["place_type"]
-        lon, lat = row["longitude"], row["latitude"]
         error = f"invalid or duplicate place at {where}"
+        lon, lat = _coordinates(row, error)
         _require(_text(pid) and pid not in places and _text(row["place_name"])
                  and _text(row["location_source"]) and kind in ("point", "area")
-                 and bool(lon) == bool(lat) and (not lon or kind == "point"), error)
-        if lon:
-            lon, lat = float(lon), float(lat)
-            _require(-180 <= lon <= 180 and -90 <= lat <= 90, error)
-        else:
-            lon = lat = None
+                 and (lon is None or kind == "point"), error)
         places[pid] = (pid, row["place_name"], kind, row["country"], lon, lat,
                        row["location_source"], row["notes"])
 
@@ -97,6 +102,21 @@ def gazetteer(path, rows):
             _require((source, label) not in aliases, f"duplicate alias at {where}")
             aliases[source, label] = pid
     return places, aliases
+
+
+def _areas(path, places):
+    """Keep display centers separate from the coordinates used for routes."""
+    if not path.exists():
+        return []
+    centers = {}
+    for row, where in _records(path, "place_id longitude latitude location_source notes"):
+        pid = row["place_id"]
+        error = f"invalid or duplicate area at {where}"
+        _require(pid in places and places[pid][2] == "area" and pid not in centers
+                 and _text(row["location_source"]), error)
+        lon, lat = _coordinates(row, error)
+        centers[pid] = (pid, lon, lat, row["location_source"], row["notes"])
+    return list(centers.values())
 
 
 def _bounds(value, style=None):
@@ -293,6 +313,7 @@ SCHEMA = """
 CREATE TABLE places(place_id VARCHAR, place_name VARCHAR, place_type VARCHAR, country VARCHAR,
                     longitude DOUBLE, latitude DOUBLE, location_source VARCHAR, notes VARCHAR,
                     name VARCHAR AS (place_name));
+CREATE TABLE areas(place_id VARCHAR, longitude DOUBLE, latitude DOUBLE, location_source VARCHAR, notes VARCHAR);
 CREATE TABLE calls(voyage_id BIGINT, call_no INTEGER, label VARCHAR, place_id VARCHAR,
                    match_status VARCHAR, from_previous VARCHAR, suggestion VARCHAR,
                    arrival_min INTEGER, arrival_max INTEGER, arrival_text VARCHAR,
@@ -335,6 +356,7 @@ ORDER BY first_key NULLS LAST, voyage_id
 
 def _populate(db, rows, gazetteer_path, patches, dates_path):
     places, aliases = gazetteer(gazetteer_path, rows)
+    areas = _areas(gazetteer_path.with_name("areas.csv"), places)
     dates = _read_dates(dates_path, rows) if dates_path else None
     calls, voyages = [], []
     coverage = Counter()
@@ -378,7 +400,8 @@ def _populate(db, rows, gazetteer_path, patches, dates_path):
         coverage["with_points"] += int(mapped > 0)
     db.execute("BEGIN")
     db.execute(SCHEMA)
-    for table, records in [("places", list(places.values())), ("calls", calls), ("voyages", voyages)]:
+    for table, records in [("places", list(places.values())), ("areas", areas),
+                           ("calls", calls), ("voyages", voyages)]:
         if records:
             # Bind one array per column to avoid converting a Python object per cell.
             # Generated compatibility columns follow the stored fields.

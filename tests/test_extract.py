@@ -104,7 +104,7 @@ class ExtractionTests(unittest.TestCase):
         self.assertNotIn("dates", result["coverage"])
         with contextlib.closing(duckdb.connect("out/voyages.duckdb", read_only=True)) as dest:
             self.assertEqual(dest.execute("SELECT table_name FROM duckdb_tables() ORDER BY 1").fetchall(),
-                             [("calls",), ("places",), ("voyages",)])
+                             [("areas",), ("calls",), ("places",), ("voyages",)])
             self.assertEqual(dest.execute("""
                 SELECT arrival_min, arrival_max, arrival_text, departure_min FROM calls
                 WHERE call_no IN (1, 3) ORDER BY call_no""").fetchall(),

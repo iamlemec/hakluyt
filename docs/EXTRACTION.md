@@ -37,7 +37,8 @@ after `--out` sets the destination. The builder reads four inputs.
 4. The **live gazetteer** stores places and coordinates in
    [places.csv](../data/gazetteer/places.csv) and links historical labels
    to them in [aliases.csv](../data/gazetteer/aliases.csv).
-   With `--places PATH`, the builder looks for `aliases.csv` beside that file.
+   The builder looks for `aliases.csv` and optional [areas.csv](../data/gazetteer/areas.csv)
+   beside the selected places file, including with `--places PATH`.
 
 After a date or gazetteer edit, repeat the build. It needs no network, API key,
 research sessions or previous build. The
@@ -50,7 +51,7 @@ Each build computes `date_conflict` afresh and leaves the report unchanged.
 
 | File | Contents |
 | --- | --- |
-| `voyages.duckdb` | `voyages`, `calls` and `places` tables plus `points` and `legs` views |
+| `voyages.duckdb` | `voyages`, `calls`, `places` and `areas` tables plus `points` and `legs` views |
 | `voyages.parquet` | Summary columns, citations and embedded routes, ordered by first date and ID. Long `notes` stay in DuckDB. |
 | `unmatched.csv` | One row per label with unidentified calls, ordered by their count. Includes an example voyage, call number and any suggested identification. |
 | `build.json` | Schema version, build date, run name at build time and coverage. A baseline build has a null run name. |
@@ -85,7 +86,7 @@ WHERE first_key <= 15901231 AND last_key >= 15900101;
 `route` is an ordered list of structs with `lon`, `lat` (WGS84 degrees),
 `approximate` and `break_before` (booleans). Start a new line at each true
 `break_before`, including the first point. Keep single points and repeated
-visits. An empty list means no mapped calls. A line shows call order only.
+visits. An empty list means no route points. A line shows call order only.
 
 For arrivals reported in 1590, open `build/hakluyt/voyages.duckdb` and query
 the calls directly.
@@ -113,6 +114,7 @@ marked. Unknown scalar values stay null.
 | `calls` · `(voyage_id, call_no)` | `label`, `place_id`, `match_status`, `from_previous`, `suggestion` |
 | | `arrival_min`, `arrival_max`, `arrival_text`, `departure_min`, `departure_max`, `departure_text` |
 | `places` · `place_id` | `place_name`, `place_type`, `country`, `longitude`, `latitude`, `location_source`, `notes`, plus generated `name` |
+| `areas` · `place_id` | `longitude`, `latitude`, `location_source`, `notes` |
 
 Count voyages before joining calls by `voyage_id`. A fleet counts once.
 Join places by `place_id`. Call numbers start at 1 within each voyage.
@@ -129,6 +131,12 @@ For a `point`, supply both coordinates or leave both blank. Leave them
 blank for an `area`. The `points` view marks all coordinates as approximate.
 DuckDB computes `name` from `place_name` for Hakviz.
 
+Use `areas.csv` for approximate display centers. Give one row per area ID
+with a geographic source. Leave both coordinates blank if the area cannot
+be located. Without the file the `areas` table stays empty. Hakviz includes
+centers in its mapped call filter. The build's `mapped_count`, `mapped_calls`,
+`with_points`, legs and Parquet routes still count only points.
+
 In `aliases.csv`, cite the reading of the historical name in
 `identification_source`. Match the original label exactly within a source
 directory. A trailing `*` in `scope` matches a directory prefix. Use
@@ -142,7 +150,7 @@ Check suggestions against a cited location before adding an alias.
 Rebuild after edits without repeating API calls.
 
 An identified place without coordinates counts as matched. It produces no
-map point and no entry in `unmatched.csv`. The [coverage report](GAZETTEER.md#live-gazetteer)
+route point and no entry in `unmatched.csv`. The [coverage report](GAZETTEER.md#live-gazetteer)
 includes these calls, such as Fort Caroline, alongside unidentified calls.
 
 `points` contains mapped visits. `legs` connects call *n* to *n + 1* only

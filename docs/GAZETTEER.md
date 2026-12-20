@@ -2,7 +2,9 @@
 
 ## Live gazetteer
 
-**Hakviz maps 4,726 of 6,187 calls (76.4%) after [passages2](../data/gazetteer/drafts/passages2-review.md).**
+**Hakviz displays 5,413 of 6,187 calls (87.5%) across 2,284 voyages.**
+This includes 4,726 route points after [passages2](../data/gazetteer/drafts/passages2-review.md)
+and 687 calls shown at [area centers](../data/gazetteer/areas.csv).
 The [offline build](../build/hakluyt/build.json) covers *Principal Navigations*,
 volumes I–XVI. All points represent approximate areas. Calls include
 repeat visits and separate ships in a fleet.
@@ -11,7 +13,8 @@ repeat visits and separate ships in a fleet.
 | --- | ---: | ---: | ---: |
 | Point with coordinates | 4,726 | 76.4% | 1,281 |
 | Point without coordinates | 443 | 7.2% | 182 |
-| Area | 689 | 11.1% | 224 |
+| Area with display center | 687 | 11.1% | 222 |
+| Area without display center | 2 | <0.1% | 2 |
 | No accepted identification | 329 | 5.3% | — |
 
 Of 3,301 voyages, 1,981 have points for all (1,540) or some (441) calls.
@@ -32,6 +35,10 @@ region, long coastline, large island or dispersed group. For example,
 Sierra Leone Coast is an area and Sierra Leone River Estuary is a point.
 Type alone gives no assurance that the site can be located.
 
+Keep [display centers](EXTRACTION.md#locations) separate from route points.
+Hakviz marks them with rounded squares. Ophir and Galvão’s Upper India
+remain unlocated.
+
 Join by ID. The first naming pass found [95 names](../data/gazetteer/runs/atlas1/duplicates.csv)
 across multiple IDs. [Nine](../data/gazetteer/runs/atlas1/shared-names.csv)
 had both mapped and unmapped calls. Check the feature and evidence
@@ -39,7 +46,7 @@ before reusing any coordinates.
 
 ## Why points are missing
 
-**1,132 of the 1,461 unmapped calls already have a place ID.** Use the
+**1,132 of the 1,461 calls without route points already have a place ID.** Use the
 [route query](#rank-gaps-by-route) to find them. The other 329 appear in
 [unmatched.csv](../build/hakluyt/unmatched.csv) under 263 labels, with
 252 calls flagged `ambiguous` and 77 `unresolved`.
