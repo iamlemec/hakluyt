@@ -292,8 +292,7 @@ def _timeline(row, readings):
 SCHEMA = """
 CREATE TABLE places(place_id VARCHAR, place_name VARCHAR, place_type VARCHAR, country VARCHAR,
                     longitude DOUBLE, latitude DOUBLE, location_source VARCHAR, notes VARCHAR,
-                    -- Compatibility with the Hakviz version 2 reader. All positions are approximate.
-                    name VARCHAR AS (place_name), kind VARCHAR AS ('area'));
+                    name VARCHAR AS (place_name));
 CREATE TABLE calls(voyage_id BIGINT, call_no INTEGER, label VARCHAR, place_id VARCHAR,
                    match_status VARCHAR, from_previous VARCHAR, suggestion VARCHAR,
                    arrival_min INTEGER, arrival_max INTEGER, arrival_text VARCHAR,
@@ -308,7 +307,7 @@ CREATE TABLE voyages(voyage_id BIGINT, %s, source_dirs VARCHAR[],
 VIEWS = """
 CREATE VIEW points AS
 SELECT c.voyage_id, c.call_no, c.from_previous, p.longitude AS lon, p.latitude AS lat,
-       p.kind = 'area' AS approximate
+       TRUE AS approximate
 FROM calls c JOIN places p USING (place_id)
 WHERE p.longitude IS NOT NULL;
 

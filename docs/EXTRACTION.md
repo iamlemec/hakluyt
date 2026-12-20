@@ -112,7 +112,7 @@ marked. Unknown scalar values stay null.
 | | `first_key`, `last_key`, `time_basis`, `date_conflict` (boolean), `call_count`, `mapped_count` |
 | `calls` · `(voyage_id, call_no)` | `label`, `place_id`, `match_status`, `from_previous`, `suggestion` |
 | | `arrival_min`, `arrival_max`, `arrival_text`, `departure_min`, `departure_max`, `departure_text` |
-| `places` · `place_id` | `place_name`, `place_type`, `country`, `longitude`, `latitude`, `location_source`, `notes`, plus generated `name` and `kind` |
+| `places` · `place_id` | `place_name`, `place_type`, `country`, `longitude`, `latitude`, `location_source`, `notes`, plus generated `name` |
 
 Count voyages before joining calls by `voyage_id`. A fleet counts once.
 Join places by `place_id`. Call numbers start at 1 within each voyage.
@@ -126,9 +126,8 @@ Cite the geography in `location_source`. Start `notes` with a brief
 description of the feature and preserve historical readings and uncertainty.
 
 For a `point`, supply both coordinates or leave both blank. Leave them
-blank for an `area`. All coordinates are approximate. For Hakviz, DuckDB
-computes `name` from `place_name` and supplies the constant `kind = 'area'`
-for coordinate precision. Use `place_type` to distinguish points from areas.
+blank for an `area`. The `points` view marks all coordinates as approximate.
+DuckDB computes `name` from `place_name` for Hakviz.
 
 In `aliases.csv`, cite the reading of the historical name in
 `identification_source`. Match the original label exactly within a source

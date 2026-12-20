@@ -258,10 +258,10 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(gaz._rows(self.places)[1]["place_name"], "Old Road")
         self.prepare()
         with contextlib.closing(duckdb.connect(str(self.base / "extract/voyages.duckdb"), read_only=True)) as db:
-            self.assertEqual(db.execute("SELECT name, place_name, place_type, kind, longitude "
+            self.assertEqual(db.execute("SELECT name, place_name, place_type, longitude "
                                         "FROM places ORDER BY place_id").fetchall(),
-                             [("Known", "Known", "point", "area", 1.0),
-                              ("Old Road", "Old Road", "point", "area", None)])
+                             [("Known", "Known", "point", 1.0),
+                              ("Old Road", "Old Road", "point", None)])
         post.return_value = message(places=[["known", "Known", "point"]])
         self.assertIn("missing", self.cli("classify", "incomplete", "--send", fails=True))
         self.assertFalse((self.root / "runs/incomplete/names.csv").exists())
