@@ -119,6 +119,23 @@ def _areas(path, places):
     return list(centers.values())
 
 
+def _affiliations(path, rows):
+    """The reviewed CSV includes even the Hakluyt-only voyages with two blanks."""
+    expected = {r["id"] for r in rows if r["source_dirs"]
+                and all(s.startswith("hakluyt_vol") for s in r["source_dirs"])}
+    result = {}
+    for row, where in _records(path, "voyage_id nationality service"):
+        vid = row["voyage_id"]
+        _require(vid.isdecimal() and int(vid) in expected, f"unexpected voyage {vid} at {where}")
+        vid = int(vid)
+        _require(vid not in result, f"duplicate voyage {vid} at {where}")
+        result[vid] = (row["nationality"].strip() or None, row["service"].strip() or None)
+    missing = expected - result.keys()
+    if missing:
+        raise ValueError(f"{path} lacks {len(missing)} voyages, including {min(missing)}")
+    return result
+
+
 def _bounds(value, style=None):
     """Inclusive sort keys in the reported calendar. BCE years use astronomical numbering."""
     match = re.fullmatch(r"([0-9]{1,4})(?:-([0-9]{2})(?:-([0-9]{2}))?)?( BCE)?", value)
@@ -322,7 +339,7 @@ CREATE TABLE voyages(voyage_id BIGINT, %s, source_dirs VARCHAR[],
                      start_min INTEGER, start_max INTEGER, start_text VARCHAR,
                      end_min INTEGER, end_max INTEGER, end_text VARCHAR,
                      first_key INTEGER, last_key INTEGER, time_basis VARCHAR, date_conflict BOOLEAN,
-                     call_count INTEGER, mapped_count INTEGER);
+                     call_count INTEGER, mapped_count INTEGER, nationality VARCHAR, service VARCHAR);
 """ % ", ".join(f'"{field}" VARCHAR' for field in SUMMARY)
 
 VIEWS = """
@@ -354,10 +371,11 @@ ORDER BY first_key NULLS LAST, voyage_id
 """
 
 
-def _populate(db, rows, gazetteer_path, patches, dates_path):
+def _populate(db, rows, gazetteer_path, patches, dates_path, affiliations_path):
     places, aliases = gazetteer(gazetteer_path, rows)
     areas = _areas(gazetteer_path.with_name("areas.csv"), places)
     dates = _read_dates(dates_path, rows) if dates_path else None
+    affiliations = _affiliations(affiliations_path, rows) if affiliations_path else {}
     calls, voyages = [], []
     coverage = Counter()
     for row in rows:
@@ -391,9 +409,12 @@ def _populate(db, rows, gazetteer_path, patches, dates_path):
             link = change.get("from_previous", "ordered" if n > 1 else None)
             calls.append((vid, n, label, pid, status, link, change.get("suggestion"),
                           *events.get(("arrival", n), NO_DATE), *events.get(("departure", n), NO_DATE)))
+        nationality, service = affiliations.get(vid, (None, None))
         voyages.append((vid, *(row[k] for k in SUMMARY), row["source_dirs"],
                         *events.get(("start", None), NO_DATE), *events.get(("end", None), NO_DATE),
-                        *span, len(row["calls"]), mapped))
+                        *span, len(row["calls"]), mapped, nationality, service))
+        coverage["nationality"] += int(nationality is not None)
+        coverage["service"] += int(service is not None)
         coverage[span[2]] += 1
         coverage["date_conflicts"] += int(span[3])
         coverage["mapped_calls"] += mapped
@@ -415,7 +436,7 @@ def _populate(db, rows, gazetteer_path, patches, dates_path):
     return coverage
 
 
-def build(rows, gazetteer_path, patches, output, run=None, dates_path=None):
+def build(rows, gazetteer_path, patches, output, run=None, dates_path=None, affiliations_path=None):
     try:
         import duckdb
     except ImportError:
@@ -426,7 +447,7 @@ def build(rows, gazetteer_path, patches, output, run=None, dates_path=None):
         root = Path(tmp) / "extract"
         root.mkdir()
         with closing(duckdb.connect(str(root / "voyages.duckdb"))) as db:
-            coverage = _populate(db, rows, gazetteer_path, patches, dates_path)
+            coverage = _populate(db, rows, gazetteer_path, patches, dates_path, affiliations_path)
             parquet = str(root / "voyages.parquet")
             db.execute(f"COPY ({EXPORT}) TO ? (FORMAT PARQUET, COMPRESSION ZSTD)", [parquet])
             ids = db.execute("SELECT voyage_id FROM read_parquet(?) ORDER BY voyage_id", [parquet])

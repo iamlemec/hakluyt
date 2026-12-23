@@ -252,7 +252,8 @@ def execute(args):
     if args.command == "build":
         if not args.run:
             _require(not args.dates, "--dates requires a named extraction")
-            return columnar.build(columnar.catalogue(args.db or DEFAULT_DB), args.places, {}, args.out)
+            return columnar.build(columnar.catalogue(args.db or DEFAULT_DB), args.places, {}, args.out,
+                                  affiliations_path=args.affiliations)
         _require(not args.db, "run already specifies the catalogue")
     _require(Path(args.run).name == args.run and args.run not in ("", ".", ".."), "use a single run name")
     root = Path("data/extraction", args.run)
@@ -271,7 +272,9 @@ def execute(args):
             _write(root / "run.json", config)
             return result
         dates = args.dates or (Path(config["dates"]) if config.get("dates") else None)
-        return columnar.build(rows, args.places, patches, args.out, args.run, dates)
+        affiliations = args.affiliations or config.get("affiliations")
+        return columnar.build(rows, args.places, patches, args.out, args.run, dates,
+                              Path(affiliations) if affiliations else None)
     _require(args.number <= config["batches"], "unknown batch number")
     directory = root / str(args.number)
     with agents._locked(directory / "batch"):
@@ -309,6 +312,7 @@ def main(argv=None):
     build.add_argument("--places", default=columnar.PLACES, type=Path,
                        help="Places CSV with aliases.csv in the same directory.")
     build.add_argument("--dates", type=Path, help="Override the run's date readings CSV.")
+    build.add_argument("--affiliations", type=Path, help="Use this Hakluyt affiliations CSV for the build.")
     build.add_argument("--out", required=True, type=Path)
     for sub in (prepare, batch, accept, progress, dates):
         sub.add_argument("run")

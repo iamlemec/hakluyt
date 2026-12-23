@@ -30,13 +30,14 @@ The catalogue holds the corrected dates and citations. Edit
 
 ## CLI
 
-Run from the repository with Python 3.10+ and SQLite. No Python packages
-are required. Use `python -m hakluyt --help` for options.
+Run from the repository with Python 3.10+ and SQLite. The shell commands
+need no extra packages. Use `python -m hakluyt --help` for options.
 
 ```sh
 python -m hakluyt init
-python -m hakluyt search Lisbon --field route --limit 10
-python -m hakluyt search hakluyt_vol12 --field source_dirs --limit 10
+python -m hakluyt search route:Lisbon --limit 10
+python -m hakluyt search 'flag:?' --count
+python -m hakluyt --db data/das.sqlite search '#553' --json
 ```
 
 `init` creates missing directories and tables and preserves existing rows.
@@ -45,6 +46,28 @@ current directory. For Dutch-Asiatic Shipping, put `--db data/das.sqlite`
 before the command. For example, `python -m hakluyt --db data/das.sqlite get 553`.
 Git ignores both catalogues. [Back them up manually](#back-up-the-catalogue)
 after adding sources.
+
+### One-off searches
+
+`search` and `explore` use the same queries. Quote `#` and `?` in the shell.
+
+| Query | Matches |
+| --- | --- |
+| `Drake` | Text anywhere, ignoring case and preserving accents |
+| `'#553'` | Exact catalogue ID |
+| `route:Goa` | Text in a [field](docs/SCHEMA.md) |
+| `flag:` | Recorded flag or allegiance |
+| `'flag:?'` | Missing flag or allegiance |
+
+`search` lists IDs and titles in a terminal and returns full JSON records
+when piped or redirected. Force either with `--brief` or `--json`.
+Results follow ID order, 20 per page by default. Use `--limit` and `--offset`
+to paginate or `--count` for the total across all pages.
+
+Use `--literal` to search for text like `'#553'` verbatim. A repeated
+`--field` searches for literal text in any of the named fields.
+
+### Create and edit
 
 Try a fictional voyage in a fresh database. Its first ID will be 1.
 
@@ -68,12 +91,28 @@ python -m hakluyt --db "$db" get 1
   `record_scope` defaults to `vessel` and also accepts `fleet`.
 - `create` assigns the ID. `set ID` patches supplied fields or creates a missing
   ID. A supplied `id` must match. Blank strings or `null` clear optional fields.
-- `search` finds literal substrings across all text or any repeated `--field`.
-  It ignores case and preserves accents. Results follow ID order, 20 per page
-  by default. Use `--limit` and `--offset` to paginate.
 
-Success returns JSON on stdout. Search returns an array, other commands an
-object. Runtime errors return JSON on stderr and exit 1. Usage errors exit 2.
+These commands return a JSON object on stdout. Runtime errors return JSON
+on stderr and exit 1. Usage errors exit 2.
+
+### Terminal explorer
+
+Install [Textual](https://textual.textualize.io/) in the project environment
+and browse either catalogue read-only.
+
+```sh
+python -m pip install -e '.[explore]'
+voyages explore
+voyages --db data/das.sqlite explore '#553'
+```
+
+Press `/` to search, then Enter to browse matches. Use ↑/↓ to move, `r` for
+a random match and Enter to read the full record. Esc returns to the list
+or clears a search. Press `d` to switch between Hakluyt and DAS with the
+same search, or `q` to quit.
+
+The explorer loads the selected catalogue into memory when you open it or
+switch databases.
 
 ## Python API
 

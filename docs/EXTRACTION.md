@@ -5,6 +5,10 @@ in that directory is generated. The [SQLite catalogue](SCHEMA.md) holds
 corrected voyage dates. The gazetteer holds the [original date readings](#date-readings)
 and [place matches](GAZETTEER.md#live-gazetteer).
 
+The offline build keeps every voyage. Hakviz exports only voyages with a
+usable date span and at least two mapped calls, including area centers
+and return visits.
+
 ## Offline build
 
 From the repository root, install DuckDB once in the project virtual
@@ -22,7 +26,7 @@ use `--out build/hakluyt-next`, check its `build.json`, then replace
 place while a gazetteer run still uses it.
 
 The first `hakluyt` selects the extraction by directory name. The path
-after `--out` sets the destination. The builder reads four inputs.
+after `--out` sets the destination. The builder reads five inputs.
 
 1. `data/extraction/hakluyt/run.json` records the absolute path to the
    **catalogue**, `data/hakluyt.sqlite`. The builder opens it read-only.
@@ -39,9 +43,14 @@ after `--out` sets the destination. The builder reads four inputs.
    to them in [aliases.csv](../data/gazetteer/aliases.csv).
    The builder looks for `aliases.csv` and optional [areas.csv](../data/gazetteer/areas.csv)
    beside the selected places file, including with `--places PATH`.
+5. The run's `affiliations` field points to [affiliations.csv](../data/affiliations.csv).
+   Supply one row per Hakluyt-only `voyage_id`, even when both fields are blank.
+   Use `--affiliations PATH` to select a file for one build. Without a configured
+   or supplied file, both columns stay null.
 
-After a date or gazetteer edit, repeat the build. It needs no network, API key,
-research sessions or previous build. The
+After editing the inputs, repeat the build and run `bun run data` in Hakviz
+to refresh its local catalogue. Neither step needs a network connection,
+API key, research sessions or previous build. The
 [date conflict report](../data/extraction/hakluyt/date-conflicts.csv)
 records the 13 conflicts found on 15 December 2026, before the
 [catalogue review](../data/extraction/hakluyt/assignment.md#18-december-2026--date-review).
@@ -110,7 +119,7 @@ marked. Unknown scalar values stay null.
 | --- | --- |
 | `voyages` · `voyage_id` | `title`, `record_scope`, `ship_name`, `ship_type`, `expedition`, `flag`, `captain`, `master`, `purpose`, `outcome`, `collection`, `source_dirs` (text list), `inclusion_note`, `notes`, `references` |
 | | `start_min`, `start_max`, `start_text`, `end_min`, `end_max`, `end_text` |
-| | `first_key`, `last_key`, `time_basis`, `date_conflict` (boolean), `call_count`, `mapped_count` |
+| | `first_key`, `last_key`, `time_basis`, `date_conflict` (boolean), `call_count`, `mapped_count`, `nationality`, `service` |
 | `calls` · `(voyage_id, call_no)` | `label`, `place_id`, `match_status`, `from_previous`, `suggestion` |
 | | `arrival_min`, `arrival_max`, `arrival_text`, `departure_min`, `departure_max`, `departure_text` |
 | `places` · `place_id` | `place_name`, `place_type`, `country`, `longitude`, `latitude`, `location_source`, `notes`, plus generated `name` |
@@ -118,6 +127,12 @@ marked. Unknown scalar values stay null.
 
 Count voyages before joining calls by `voyage_id`. A fleet counts once.
 Join places by `place_id`. Call numbers start at 1 within each voyage.
+
+`nationality` gives the historical affiliation of the vessel or fleet.
+`service` names the polity or community directing the passage. Arrows
+preserve changes of control in order. Both fields are independent of `flag`.
+Blanks and mixed-source voyages yield nulls. See the
+[affiliation review](../data/extraction/affiliations/review.md) for evidence and uncertainties.
 
 ### Locations
 

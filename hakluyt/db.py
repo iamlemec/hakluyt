@@ -23,6 +23,40 @@ def _column(name: str) -> str:
     return f'"{name}"'
 
 
+def parse_query(query: str) -> tuple[str, str]:
+    """Return the explorer field and term. An empty field searches all text."""
+    query = query.strip().casefold()
+    if query.startswith("#") and query[1:].isdigit():
+        return "id", query[1:]
+    name, colon, value = query.partition(":")
+    if colon and name in TEXT_FIELDS:
+        return name, value.strip()
+    return "", query
+
+
+def _search_filter(query: str, fields: Sequence[str] | None, literal: bool):
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("search query must be a nonblank string")
+    if fields is None and not literal:
+        field, query = parse_query(query)
+        if field == "id":
+            return "CAST(id AS TEXT) = ?", (query,)
+        if field:
+            if query in ("", "?"):
+                op = "=" if query == "?" else "!="
+                return f"coalesce({_column(field)}, '') {op} ''", ()
+            fields = (field,)
+    if fields is None:
+        fields = TEXT_FIELDS
+    if isinstance(fields, str) or not fields:
+        raise ValueError("fields must be a nonempty sequence of column names")
+    for name in fields:
+        if name not in TEXT_FIELDS:
+            raise ValueError(f"unknown search field: {name!r}")
+    conditions = " OR ".join(f"instr(casefold({_column(name)}), ?) > 0" for name in fields)
+    return conditions, (query.casefold(),) * len(fields)
+
+
 def _create_sql() -> str:
     columns = ['"id" INTEGER PRIMARY KEY CHECK ("id" > 0)']
     for name in TEXT_FIELDS:
@@ -98,12 +132,12 @@ class VoyageDB:
             connection.close()
         return path
 
-    def __init__(self, path: str | Path = DEFAULT_DB):
+    def __init__(self, path: str | Path = DEFAULT_DB, *, read_only: bool = False):
         self.path = Path(path).expanduser().resolve()
         if not self.path.is_file():
             raise FileNotFoundError(f"database does not exist: {self.path}; run init first")
-        # mode=rw prevents reads or edits from accidentally creating a database.
-        self._connection = sqlite3.connect(self.path.as_uri() + "?mode=rw", uri=True)
+        mode = "ro" if read_only else "rw"
+        self._connection = sqlite3.connect(self.path.as_uri() + f"?mode={mode}", uri=True)
         self._connection.row_factory = sqlite3.Row
         self._connection.create_function(
             "casefold", 1, lambda value: value.casefold() if value is not None else "",
@@ -185,25 +219,25 @@ class VoyageDB:
 
     def search(
         self, query: str, *, fields: Sequence[str] | None = None,
-        limit: int = 20, offset: int = 0,
+        limit: int = 20, offset: int = 0, literal: bool = True,
     ) -> list[Voyage]:
-        """Find a literal substring in any selected text field, ignoring case."""
-        if not isinstance(query, str) or not query.strip():
-            raise ValueError("search query must be a nonblank string")
+        """Search text ignoring case. Set literal=False to enable explorer syntax."""
+        conditions, params = _search_filter(query, fields, literal)
         if type(limit) is not int or not 1 <= limit <= 2**63 - 1:
             raise ValueError("limit must be a positive 64-bit integer")
         if type(offset) is not int or not 0 <= offset <= 2**63 - 1:
             raise ValueError("offset must be a nonnegative 64-bit integer")
-        if fields is None:
-            fields = TEXT_FIELDS
-        if isinstance(fields, str) or not fields:
-            raise ValueError("fields must be a nonempty sequence of column names")
-        for name in fields:
-            if name not in TEXT_FIELDS:
-                raise ValueError(f"unknown search field: {name!r}")
-        conditions = " OR ".join(f"instr(casefold({_column(name)}), ?) > 0" for name in fields)
         rows = self._connection.execute(
             f"SELECT * FROM voyages WHERE {conditions} ORDER BY id LIMIT ? OFFSET ?",
-            (*[query.casefold() for _ in fields], limit, offset),
+            (*params, limit, offset),
         ).fetchall()
         return [dict(row) for row in rows]
+
+    def count_matches(
+        self, query: str, *, fields: Sequence[str] | None = None, literal: bool = True,
+    ) -> int:
+        """Count all search matches without reading the records into Python."""
+        conditions, params = _search_filter(query, fields, literal)
+        return self._connection.execute(
+            f"SELECT count(*) FROM voyages WHERE {conditions}", params
+        ).fetchone()[0]
